@@ -82,7 +82,7 @@
       '</div>';
     },
     mount: function (root) {
-      document.querySelector('.app-footer').hidden = window.innerWidth > 1080;
+      var ft = document.querySelector('.app-footer'); if (ft) ft.hidden = window.innerWidth > 1080;
       root.addEventListener('click', function (e) {
         var am = e.target.closest('[data-amenity]');
         var ar = e.target.closest('[data-area]');
@@ -102,6 +102,6 @@
 
   // restore the footer when leaving home
   window.addEventListener('hashchange', function () {
-    if (BP.parseHash().name !== 'home') document.querySelector('.app-footer').hidden = false;
+    var ft2 = document.querySelector('.app-footer'); if (ft2 && BP.parseHash().name !== 'home') ft2.hidden = false;
   });
 })();
