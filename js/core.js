@@ -15,6 +15,16 @@
   DATA.forEach(function (a) { byId[a.id] = a; });
   BP.apartments = DATA;
   BP.get = function (id) { return byId[id]; };
+  // Apps: swap in newer data downloaded from the website (see js/live-data.js)
+  BP.replaceData = function (d) {
+    window.BIGYO_DATA = d;
+    DATA.length = 0;
+    Array.prototype.push.apply(DATA, d.apartments);
+    byId = {};
+    DATA.forEach(function (a) { byId[a.id] = a; });
+    var page = BP.parseHash ? BP.parseHash().name : '';
+    if (BP.render && (page === 'home' || page === 'apartments' || page === 'saved')) BP.render();
+  };
   BP.areas = function () {
     var seen = [];
     DATA.forEach(function (a) { if (a.dong && seen.indexOf(a.dong) < 0) seen.push(a.dong); });
@@ -109,8 +119,17 @@
     var ph = '<div class="photo-ph">' + BUILDING_ART + '<span>' + esc(a.name) + '</span></div>';
     if (!a.image) return '<div class="photo ' + (cls || '') + '">' + ph + '</div>';
     return '<div class="photo ' + (cls || '') + '">' + ph +
-      '<img src="' + esc(a.image) + '" alt="' + esc(a.name) + ' 전경" loading="lazy" decoding="async" onerror="this.remove()" style="position:relative">' +
+      '<img src="' + esc(a.image) + '" alt="' + esc(a.name) + ' 전경" loading="lazy" decoding="async" onerror="BP.photoError(this)" style="position:relative">' +
       '<span class="photo-credit">사진 출처: NAVER</span></div>';
+  };
+
+  // In the app a photo added after this version was built isn't bundled: load it from the website instead
+  BP.photoError = function (img) {
+    var src = img.getAttribute('src') || '', site = CONFIG.siteUrl;
+    if (BP.inApp && site && !img.getAttribute('data-web') && !/^(https?:)?\/\//i.test(src)) {
+      img.setAttribute('data-web', '1');
+      img.src = site + src.replace(/^\//, '');
+    } else img.remove();
   };
 
   /* ---------- compare tray ---------- */

@@ -49,6 +49,7 @@
 <div id="map"><div class="notice" id="map-loading"><div><b>지도를 불러오는 중…</b>잠시만 기다려 주세요.</div></div></div>
 <script src="js/config.js"></script>
 <script src="js/data/apartments.js"></script>
+<script>/* app: use the newer data the main screen downloaded, if any */try{var pd=window.parent!==window&&window.parent.BIGYO_DATA;if(pd&&pd.generatedAt>((window.BIGYO_DATA||{}).generatedAt||''))window.BIGYO_DATA=pd;}catch(e){}</script>
 <script>
   // Naver's loader must be a normal <script> tag written while the page is parsing;
   // adding it later makes the map silently never start.
@@ -62,6 +63,12 @@
 <script>
 (function () {
   var CONFIG = window.BIGYO_CONFIG || {};
+  // app: a photo added after this version was built isn't bundled — load it from the website
+  window.photoError = function (img) {
+    var src = img.getAttribute('src') || '', site = C.siteUrl;
+    if (site && !img.getAttribute('data-web') && !/^(https?:)?\/\//i.test(src)) { img.setAttribute('data-web', '1'); img.src = site + src; }
+    else img.remove();
+  };
   var ALL = ((window.BIGYO_DATA && window.BIGYO_DATA.apartments) || []).filter(function (a) { return a.lat && a.lng; });
   var embedded = window.parent !== window;
   // Either ALL area bubbles or ALL individual pins — never both.
@@ -108,7 +115,7 @@
     var on = compared.indexOf(a.id) >= 0;
     el.innerHTML =
       '<button type="button" class="pop-x" aria-label="닫기">×</button>' +
-      (a.image ? '<div class="pop-photo"><img src="' + esc(a.image) + '" alt=""></div>' : '') +
+      (a.image ? '<div class="pop-photo"><img src="' + esc(a.image) + '" alt="" onerror="photoError(this)"></div>' : '') +
       '<div class="pop-body"><small>' + esc(a.dong || '') + (a.builder ? ' · ' + esc(a.builder) : '') + '</small><strong>' + esc(a.name) + '</strong>' +
         '<dl class="pop-stats">' +
           '<div><dt>세대수</dt><dd>' + (a.households ? a.households.toLocaleString('ko-KR') : '-') + '</dd></div>' +
