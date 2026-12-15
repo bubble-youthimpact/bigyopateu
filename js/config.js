@@ -25,6 +25,9 @@ window.BIGYO_CONFIG = {
   // instead of the address so the email isn't visible in the site's code.
   formSubmitEmail: "bubble.youthimpact@gmail.com",
 
+  // 챌린지 응모를 받는 Google Sheets 스크립트 주소 (Apps Script → 배포 → 웹 앱 URL, .../exec 로 끝남)
+  challengeSheetUrl: "https://script.google.com/macros/s/AKfycbxSP2lmqWGHKKG1tSdMHqaJuPTKRBQes9QDleQp1dFM_-pDKFUQa72Ytno-pSU-I8S8SA/exec",
+
   // 1:1 상담 partner lawyer (shown on 안심거래센터)
   lawyer: {
     name: "차형진",

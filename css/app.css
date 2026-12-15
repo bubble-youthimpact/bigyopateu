@@ -1000,6 +1000,8 @@ body[data-page="about"] { background: var(--white); }
 .ch-story h3 { margin: 6px 0 2px !important; }
 .ch-story p { margin: 8px 0 !important; color: var(--ink) !important; }
 .ch-story b { font-weight: 700; }
+.ch-form .ch-story + .field, .ch-form .ch-story + .ch-pair { margin-top: 26px; }
+.ch-form textarea.textarea { min-height: 170px; resize: vertical; line-height: 1.65; }
 .ch-pair { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 26px; }
 .ch-pair h3 { margin: 0 !important; }
 .ch-open { min-height: 38px; padding: 0 14px; font-size: .88rem; }
@@ -1017,6 +1019,8 @@ body[data-page="about"] { background: var(--white); }
 .ch-fields.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ch-fields.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ch-measure { position: relative; display: block; }
+.ch-measure input { -moz-appearance: textfield; appearance: textfield; }
+.ch-measure input::-webkit-outer-spin-button, .ch-measure input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .ch-measure .input { padding-right: 34px; }
 .ch-measure em { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--muted); font-size: .88rem; pointer-events: none; }
 .ch-total { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--paper); font-size: .92rem; color: var(--ink-2); }

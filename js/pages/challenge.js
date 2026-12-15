@@ -1,5 +1,5 @@
 /* 제1회 비교파트 챌린지 「우리 집을 찾아줘!」
- * Entries are emailed through FormSubmit (same inbox as the 1:1 상담 form), with up to 3 screenshots.
+ * Entries go to a Google Sheet through an Apps Script web app (BP.config.challengeSheetUrl), with up to 3 screenshots.
  * Always open (상시 접수). Stories, fields and prize text are in CASES and rules() below.
  */
 (function () {
@@ -86,7 +86,7 @@
             '<ul class="ch-sugg" id="ch-sugg-' + i + '" role="listbox" hidden></ul></div>' +
           '<div class="ch-fields n' + c.fields.length + '">' + c.fields.map(function (f, k) {
             var isPy = f === '평형';
-            return '<label class="field"><span>' + f + '</span><span class="ch-measure"><input class="input" type="number" inputmode="decimal" data-row="' + i + '" data-k="' + k + '" value="' + esc(r.values[k]) + '" step="' + (c.units[k] === '원' ? 1 : 0.01) + '" min="' + (isPy ? 30 : 0) + '" max="' + (isPy ? 39.99 : 99999999) + '" placeholder="0" aria-label="' + LETTERS[i] + ' ' + f + '" required><em>' + c.units[k] + '</em></span></label>';
+            return '<label class="field"><span>' + f + '</span><span class="ch-measure"><input class="input" type="number" inputmode="' + (isPy ? 'decimal' : 'numeric') + '" data-row="' + i + '" data-k="' + k + '" value="' + esc(r.values[k]) + '" step="' + (isPy ? 0.01 : 1) + '" min="' + (isPy ? 30 : 0) + '" max="' + (isPy ? 39.99 : 99999999) + '" placeholder="0" aria-label="' + LETTERS[i] + ' ' + f + '" required><em>' + c.units[k] + '</em></span></label>';
           }).join('') + '</div>' +
           (d.c === 2 ? '<div class="ch-total">주간 왕복 합계 <b data-total="' + i + '">' + total(r) + '</b></div>' : '') +
         '</fieldset>';
@@ -112,7 +112,7 @@
       '<div class="ch-terms"><label><input type="checkbox" data-k="consent"' + (d.consent ? ' checked' : '') + ' required> 응모 정보 수집 및 이용에 동의합니다. (필수)</label>' +
       '<p>비교파트 운영자는 응모 확인, 심사, 수상 안내와 상품 지급에 닉네임, 이메일, 추천 글, 비교 자료와 첨부 이미지를 사용합니다. 동의를 거부하면 참여할 수 없습니다.</p>' +
       '<label><input type="checkbox" data-k="publicity"' + (d.publicity ? ' checked' : '') + '> 수상 시 비교파트 홈페이지와 SNS에 추천 글과 닉네임을 공개하는 데 동의합니다. (선택)</label></div>' +
-      '<p class="ch-note">' + BP.icon('info', 'sm') + (state.test ? '테스트 모드: 제목에 [테스트]가 붙어 메일로 전송돼요.' : 'CASE별로 한 번씩 응모할 수 있어요. 제출하면 메일 전송 화면을 거쳐 이 페이지로 돌아와요.') + '</p>';
+      '<p class="ch-note">' + BP.icon('info', 'sm') + (state.test ? '테스트 모드: 제목에 [테스트]가 붙어 메일로 전송돼요.' : 'CASE별로 한 번씩 응모할 수 있어요. 같은 이메일로 다른 CASE에도 응모해 보세요.') + '</p>';
   }
 
   function finish(sent) {
@@ -158,7 +158,7 @@
     render: function (ctx) {
       if (ctx.query.test === '1') state.test = true;
       var sent = null;
-      if (ctx.query.sent) { try { sent = JSON.parse(sessionStorage.getItem('bp.challenge.sent') || 'null'); } catch (e) {} sent = sent || {}; }
+      if (state.step === 4 && state.sent) sent = state.sent;
       return '<div class="page challenge">' +
         (state.step === 1 && !sent ? '<section class="ch-hero"><div><strong>제1회 비교파트 챌린지</strong><h1>우리 집을 찾아줘!</h1>' +
           '<p>서울 아파트 세 곳을 비교하고<br>한 가족에게 꼭 맞는 집을 추천해 주세요.</p>' +
@@ -174,8 +174,9 @@
     },
     mount: function (root) {
       var page = BP.pages.challenge;
-      var rerender = function (scroll) { page._rerender(root, scroll); };
-      var setError = function (msg) { state.error = msg; var el = root.querySelector('[data-error]'); if (el) el.textContent = msg; };
+      page._root = root;   // the live root: a send that finishes after a re-render must update the current page, not this one
+      var rerender = function (scroll) { if (document.body.contains(page._root)) page._rerender(page._root, scroll); };
+      var setError = function (msg) { state.error = msg; var el = page._root.querySelector('[data-error]'); if (el) el.textContent = msg; };
       var dialog = root.querySelector('.ch-dialog');
 
       root.addEventListener('click', function (e) {
@@ -186,7 +187,7 @@
         if (t.closest('[data-rules]')) { dialog.showModal(); return; }
         if (t.closest('[data-close]') || t === dialog) { dialog.close(); return; }
         if (t.closest('[data-back]')) { state.error = ''; state.step--; rerender(true); return; }
-        if (t.closest('[data-restart]')) { state.step = 1; state.files = []; state.error = ''; state.d = Object.assign(blank(1), { nickname: state.d.nickname, email: state.d.email }); BP.setQuery({}); rerender(true); return; }
+        if (t.closest('[data-restart]')) { state.step = 1; state.sent = null; state.files = []; state.error = ''; state.d = Object.assign(blank(1), { nickname: state.d.nickname, email: state.d.email }); rerender(true); return; }
         if (t.closest('[data-pick-files]')) { root.querySelector('[data-upload]').click(); return; }
         var rm = t.closest('[data-remove]');
         if (rm) { state.files.splice(+rm.getAttribute('data-remove'), 1); rerender(false); }
@@ -228,7 +229,8 @@
           if (d.rows.some(function (r) { return !r.name.trim(); }) || new Set(d.rows.map(function (r) { return compact(r.name); })).size < 3) return setError('서로 다른 단지 세 곳의 이름을 적어 주세요.');
           for (var i = 0; i < 3; i++) for (var k = 0; k < c.fields.length; k++) {
             var v = d.rows[i].values[k];
-            if (!/^\d{1,8}(\.\d{1,2})?$/.test(v)) return setError('후보 ' + LETTERS[i] + '의 ' + c.fields[k] + ' 값을 숫자로 입력해 주세요.');
+            var py = c.units[k] === '평';
+            if (!(py ? /^\d{1,8}(\.\d{1,2})?$/ : /^\d{1,8}$/).test(v)) return setError('후보 ' + LETTERS[i] + '의 ' + c.fields[k] + ' 값을 ' + (py ? '숫자로' : '소수점 없는 정수(' + c.units[k] + ')로') + ' 입력해 주세요.');
             if (c.fields[k] === '평형' && (+v < 30 || +v >= 40)) return setError('30평대(30~39평) 평형을 입력해 주세요.');
           }
           if (d.pick === -1) return setError('추천할 단지 한 곳을 골라 주세요.');
@@ -243,9 +245,15 @@
         var done = BP.store.get('challengeSent', {});
         if (!state.test && done[d.c + '|' + d.email.trim().toLowerCase()]) return setError('이 이메일로 CASE ' + d.c + '에 이미 응모했어요. CASE별로 한 번씩 응모할 수 있어요.');
         state.sending = true; state.error = ''; rerender(false);
-        send().catch(function () {
+        send().then(function (sent) {
+          state.sending = false; state.sent = sent; state.step = 4; rerender(true);
+        }).catch(function (err) {
           state.sending = false; rerender(false);
-          setError('보내지 못했어요. 인터넷 연결과 첨부 이미지를 확인한 뒤 다시 시도해 주세요.');
+          var code = err && err.code;
+          setError(code === 'duplicate' ? '이 이메일로 CASE ' + d.c + '에 이미 응모했어요. CASE별로 한 번씩 응모할 수 있어요.'
+            : code === 'invalid' ? '입력 내용을 다시 확인해 주세요. 필수 항목과 글자 수, 숫자 형식을 확인한 뒤 다시 시도해 주세요.'
+            : err && err.message === 'no endpoint' ? '응모 접수가 아직 준비 중이에요. 잠시 후 다시 시도해 주세요.'
+            : '보내지 못했어요. 인터넷 연결과 첨부 이미지를 확인한 뒤 다시 시도해 주세요.');
         });
       });
 
@@ -292,9 +300,11 @@
     }
   });
 
-  /* ---------- sending: shrink screenshots, then a normal form POST to FormSubmit (needed for attachments) ---------- */
+  /* ---------- sending: shrink screenshots, then send the entry as one JSON request to the Google Sheets script
+   * (BP.config.challengeSheetUrl). The script saves a row + the screenshots in Drive and refuses a second entry
+   * for the same CASE and email. ---------- */
   function shrink(file) {
-    return new Promise(function (resolve) {
+    return new Promise(function (resolve, reject) {
       var img = new Image(), url = URL.createObjectURL(file);
       img.onload = function () {
         var max = 1600, s = Math.min(1, max / Math.max(img.width, img.height));
@@ -302,54 +312,31 @@
         cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
         var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
         URL.revokeObjectURL(url);
-        cv.toBlob(function (b) {
-          resolve(b && b.size < file.size ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file);
-        }, 'image/jpeg', 0.82);
+        resolve(cv.toDataURL('image/jpeg', 0.8));
       };
-      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image')); };
       img.src = url;
     });
   }
 
   function send() {
-    var d = state.d, c = CASES[d.c - 1], to = BP.config.formSubmitEmail;
-    if (!to || typeof DataTransfer === 'undefined') return Promise.reject(new Error('unsupported'));
-    return Promise.all(state.files.map(shrink)).then(function (files) {
-      var size = files.reduce(function (s, f) { return s + f.size; }, 0);
-      if (size > 9 * 1024 * 1024) throw new Error('too big');
-      var no = Math.random().toString(36).slice(2, 10).toUpperCase();
-      var pick = d.rows[d.pick];
-      var form = document.createElement('form');
-      form.method = 'POST'; form.enctype = 'multipart/form-data'; form.hidden = true;
-      form.action = 'https://formsubmit.co/' + encodeURIComponent(to);
-      var add = function (name, value) { var i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; form.appendChild(i); };
-      add('_subject', (state.test ? '[테스트] ' : '') + '[비교파트 챌린지] CASE ' + d.c + ' · ' + d.nickname.trim() + ' · ' + pick.name.trim());
-      add('_template', 'table');
-      add('_captcha', 'false');
-      add('_next', BP.config.siteUrl + 'challenge?sent=1');
-      add('접수 번호', no);
-      add('CASE', 'CASE ' + d.c + ' ' + c.name + ' (' + c.who + ')');
-      d.rows.forEach(function (r, i) {
-        add('후보 ' + LETTERS[i], r.name.trim() + ' — ' + r.values.map(function (v, k) { return c.fields[k] + ' ' + (c.units[k] === '원' ? won(v) : v) + c.units[k]; }).join(', ') + (d.c === 2 ? ' / 주간 왕복 ' + won(weekly(r.values)) + '분' : ''));
-      });
-      add('최종 추천', LETTERS[d.pick] + ' ' + pick.name.trim());
-      add('추천 글', d.reason.trim());
-      add('닉네임', d.nickname.trim());
-      add('email', d.email.trim());
-      add('수상 시 공개 동의', d.publicity ? '동의' : '미동의');
-      add('정보 수집 동의', '동의');
-      add('제출 시각', new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + ' KST');
-      if (state.test) add('구분', '테스트');
-      files.forEach(function (f, i) {
-        var input = document.createElement('input'); input.type = 'file'; input.name = 'attachment' + (i + 1);
-        var dt = new DataTransfer(); dt.items.add(f); input.files = dt.files; form.appendChild(input);
-      });
-      try {
-        sessionStorage.setItem('bp.challenge.sent', JSON.stringify({ c: d.c, apt: pick.name.trim(), no: no, test: state.test }));
-        if (!state.test) { var done = BP.store.get('challengeSent', {}); done[d.c + '|' + d.email.trim().toLowerCase()] = no; BP.store.set('challengeSent', done); }
-      } catch (e) {}
-      document.body.appendChild(form);
-      form.submit();
+    var d = state.d, endpoint = BP.config.challengeSheetUrl;
+    if (!endpoint) return Promise.reject(new Error('no endpoint'));
+    return Promise.all(state.files.map(shrink)).then(function (images) {
+      var body = {
+        test: state.test, c: d.c, pick: d.pick, reason: d.reason.trim(), nickname: d.nickname.trim(), email: d.email.trim(),
+        consent: d.consent, publicity: d.publicity, website: '',
+        rows: d.rows.map(function (r) { return { name: r.name.trim(), values: r.values.map(String) }; }),
+        images: images
+      };
+      // text/plain keeps this a simple request, which Apps Script accepts from another site
+      return fetch(endpoint, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+    }).then(function (res) { return res.json(); }).then(function (out) {
+      if (out && out.ok && out.no) {
+        if (!state.test) { var done = BP.store.get('challengeSent', {}); done[d.c + '|' + d.email.trim().toLowerCase()] = out.no; BP.store.set('challengeSent', done); }
+        return { c: d.c, apt: d.rows[d.pick].name.trim(), no: out.no, test: state.test };
+      }
+      var err = new Error((out && out.error) || 'server'); err.code = out && out.error; throw err;
     });
   }
 })();
