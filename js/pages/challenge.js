@@ -165,7 +165,7 @@
           '<div class="ch-meta"><span>' + BP.icon('calendar', 'sm') + '상시 접수</span><span>' + BP.icon('gem', 'sm') + '총상금 30만 원</span>' +
           '<button type="button" class="ch-rules-btn" data-rules>' + BP.icon('file', 'sm') + '대회 안내</button></div></div></section>' : '') +
         '<section class="panel ch-panel" tabindex="-1">' +
-          (sent ? finish(sent) : steps() + '<form class="ch-form" novalidate>' +
+          (sent ? finish(sent) : steps() + '<form class="ch-form' + (state.sending ? ' is-sending' : '') + '" novalidate>' +
             (state.step === 1 ? step1() : state.step === 2 ? step2() : step3()) +
             '<p class="ch-error" role="alert" data-error>' + esc(state.error) + '</p>' + buttons() + '</form>') +
         '</section>' +
