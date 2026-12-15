@@ -78,7 +78,7 @@
   function step2() {
     var d = state.d, c = CASES[d.c - 1];
     return head(2, c.name) + story(c, d.c) +
-      '<div class="ch-pair"><h3>후보 세 곳 비교하기</h3><a class="btn btn-ghost ch-open" href="' + BP.url('#/compare') + '" target="_blank" rel="noopener">비교파트 열기 ' + BP.icon('share', 'sm') + '</a></div>' +
+      '<div class="ch-pair"><h3>후보 세 곳 비교하기</h3><a class="btn btn-ghost ch-open" href="' + BP.url('#/compare') + '"' + (BP.inApp ? '' : ' target="_blank" rel="noopener"') + '>비교파트 열기 ' + BP.icon(BP.inApp ? 'compare' : 'share', 'sm') + '</a></div>' +
       '<p>' + c.hint + '</p><p>집값과 입주 시기는 모두 가족의 조건에 맞는다고 가정해요.</p>' +
       d.rows.map(function (r, i) {
         return '<fieldset class="ch-cand"><legend>후보 ' + LETTERS[i] + '</legend>' +
