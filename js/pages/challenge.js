@@ -162,7 +162,7 @@
       return '<div class="page challenge">' +
         (state.step === 1 && !sent ? '<section class="ch-hero"><div><strong>제1회 비교파트 챌린지</strong><h1>우리 집을 찾아줘!</h1>' +
           '<p>서울 아파트 세 곳을 비교하고<br>한 가족에게 꼭 맞는 집을 추천해 주세요.</p>' +
-          '<div class="ch-meta"><span>' + BP.icon('calendar', 'sm') + '상시 접수</span><span>' + BP.icon('gem', 'sm') + '총상금 30만 원</span>' +
+          '<div class="ch-meta"><span>' + BP.icon('calendar', 'sm') + '상시 접수</span><span>' + BP.icon('trophy', 'sm') + '총상금 30만 원</span>' +
           '<button type="button" class="ch-rules-btn" data-rules>' + BP.icon('file', 'sm') + '대회 안내</button></div></div></section>' : '') +
         '<section class="panel ch-panel" tabindex="-1">' +
           (sent ? finish(sent) : steps() + '<form class="ch-form' + (state.sending ? ' is-sending' : '') + '" novalidate>' +
