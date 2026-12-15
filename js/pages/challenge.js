@@ -80,10 +80,10 @@
     return head(2, c.name) + story(c, d.c) +
       '<div class="ch-pair"><h3>후보 세 곳 비교하기</h3><a class="btn btn-ghost ch-open" href="' + BP.url('#/compare') + '" target="_blank" rel="noopener">비교파트 열기 ' + BP.icon('share', 'sm') + '</a></div>' +
       '<p>' + c.hint + '</p><p>집값과 입주 시기는 모두 가족의 조건에 맞는다고 가정해요.</p>' +
-      '<datalist id="ch-apts">' + BP.apartments.map(function (a) { return '<option value="' + esc(a.area + ' ' + a.name) + '">'; }).join('') + '</datalist>' +
       d.rows.map(function (r, i) {
         return '<fieldset class="ch-cand"><legend>후보 ' + LETTERS[i] + '</legend>' +
-          '<label class="field"><span>아파트 단지명</span><input class="input" type="text" list="ch-apts" data-row="' + i + '" data-k="name" value="' + esc(r.name) + '" maxlength="65" placeholder="동 이름과 단지명을 입력하세요" required></label>' +
+          '<div class="field ch-suggest"><label for="ch-name-' + i + '">아파트 단지명</label><input class="input" id="ch-name-' + i + '" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ch-sugg-' + i + '" data-row="' + i + '" data-k="name" value="' + esc(r.name) + '" maxlength="65" placeholder="단지명이나 동 이름을 입력하세요" required>' +
+            '<ul class="ch-sugg" id="ch-sugg-' + i + '" role="listbox" hidden></ul></div>' +
           '<div class="ch-fields n' + c.fields.length + '">' + c.fields.map(function (f, k) {
             var isPy = f === '평형';
             return '<label class="field"><span>' + f + '</span><span class="ch-measure"><input class="input" type="number" inputmode="decimal" data-row="' + i + '" data-k="' + k + '" value="' + esc(r.values[k]) + '" step="' + (c.units[k] === '원' ? 1 : 0.01) + '" min="' + (isPy ? 30 : 0) + '" max="' + (isPy ? 39.99 : 99999999) + '" placeholder="0" aria-label="' + LETTERS[i] + ' ' + f + '" required><em>' + c.units[k] + '</em></span></label>';
@@ -131,6 +131,28 @@
       '<button type="submit" class="btn btn-primary"' + (state.sending ? ' disabled' : '') + '>' + label + '</button></div>';
   }
 
+  // 단지명 자동완성: matches from the site's own apartment list ("상도동 래미안상도3차")
+  function matches(term) {
+    var q = compact(term);
+    if (!q) return [];
+    return BP.apartments.filter(function (a) { return compact((a.dong || '') + a.name).indexOf(q) >= 0 || compact(a.name).indexOf(q) >= 0; }).slice(0, 8);
+  }
+  function showSuggest(input) {
+    var list = document.getElementById('ch-sugg-' + input.getAttribute('data-row'));
+    var found = matches(input.value).filter(function (a) { return compact((a.dong || '') + ' ' + a.name) !== compact(input.value); });
+    list.innerHTML = found.map(function (a, i) {
+      var v = ((a.dong || '') + ' ' + a.name).trim();
+      return '<li role="option" id="' + list.id + '-' + i + '" data-v="' + esc(v) + '"><b>' + esc(a.name) + '</b><small>' + esc(a.dong || '') + '</small></li>';
+    }).join('');
+    list.hidden = !found.length;
+    input.setAttribute('aria-expanded', String(!!found.length));
+    input.removeAttribute('aria-activedescendant');
+  }
+  function hideSuggest(root) {
+    root.querySelectorAll('.ch-sugg').forEach(function (l) { l.hidden = true; });
+    root.querySelectorAll('.ch-suggest input').forEach(function (i) { i.setAttribute('aria-expanded', 'false'); });
+  }
+
   BP.page('challenge', {
     title: '우리 집을 찾아줘! 챌린지 | 비교파트',
     render: function (ctx) {
@@ -158,6 +180,9 @@
 
       root.addEventListener('click', function (e) {
         var t = e.target;
+        var opt = t.closest('.ch-sugg li');
+        if (opt) { fill(opt); return; }
+        if (!t.closest('.ch-suggest')) hideSuggest(root);
         if (t.closest('[data-rules]')) { dialog.showModal(); return; }
         if (t.closest('[data-close]') || t === dialog) { dialog.close(); return; }
         if (t.closest('[data-back]')) { state.error = ''; state.step--; rerender(true); return; }
@@ -184,7 +209,7 @@
         if (k == null) return;
         if (t.hasAttribute('data-row')) {
           var r = d.rows[+t.getAttribute('data-row')];
-          if (k === 'name') { r.name = t.value; var pn = root.querySelector('[data-pickname="' + t.getAttribute('data-row') + '"]'); if (pn) pn.textContent = t.value || '후보 ' + LETTERS[+t.getAttribute('data-row')]; }
+          if (k === 'name') { r.name = t.value; var pn = root.querySelector('[data-pickname="' + t.getAttribute('data-row') + '"]'); if (pn) pn.textContent = t.value || '후보 ' + LETTERS[+t.getAttribute('data-row')]; showSuggest(t); }
           else r.values[+k] = t.value;
           var tot = root.querySelector('[data-total="' + t.getAttribute('data-row') + '"]'); if (tot) tot.textContent = total(r);
         } else if (t.type !== 'checkbox') {
@@ -222,6 +247,30 @@
           state.sending = false; rerender(false);
           setError('보내지 못했어요. 인터넷 연결과 첨부 이미지를 확인한 뒤 다시 시도해 주세요.');
         });
+      });
+
+      function fill(opt) {
+        var list = opt.closest('.ch-sugg'), input = list.parentNode.querySelector('input');
+        input.value = opt.getAttribute('data-v');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        hideSuggest(root); input.focus();
+      }
+      root.addEventListener('keydown', function (e) {
+        var input = e.target.closest && e.target.closest('.ch-suggest input'); if (!input) return;
+        var list = document.getElementById(input.getAttribute('aria-controls'));
+        if (list.hidden) return;
+        var items = list.querySelectorAll('li'), cur = list.querySelector('.is-active'), i = Array.prototype.indexOf.call(items, cur);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          i = e.key === 'ArrowDown' ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1);
+          if (cur) cur.classList.remove('is-active');
+          items[i].classList.add('is-active'); items[i].scrollIntoView({ block: 'nearest' });
+          input.setAttribute('aria-activedescendant', items[i].id);
+        } else if (e.key === 'Enter' && cur) { e.preventDefault(); fill(cur); }
+        else if (e.key === 'Escape') { hideSuggest(root); }
+      });
+      root.addEventListener('focusout', function (e) {
+        if (e.target.closest && e.target.closest('.ch-suggest')) setTimeout(function () { if (!root.contains(document.activeElement) || !document.activeElement.closest('.ch-suggest')) hideSuggest(root); }, 150);
       });
 
       function addFiles(list) {

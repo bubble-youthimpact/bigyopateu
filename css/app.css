@@ -1004,6 +1004,14 @@ body[data-page="about"] { background: var(--white); }
 .ch-pair h3 { margin: 0 !important; }
 .ch-open { min-height: 38px; padding: 0 14px; font-size: .88rem; }
 .ch-cand { margin: 16px 0 0; padding: 18px 20px 20px; border: 1px solid var(--line); border-radius: 16px; }
+.ch-suggest { position: relative; }
+.ch-suggest > label { font-weight: 700; font-size: .92rem; }
+.ch-sugg { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; max-height: 290px; overflow-y: auto;
+  background: var(--white); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(14, 27, 63, .14); }
+.ch-sugg li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+.ch-sugg li:hover, .ch-sugg li.is-active { background: var(--sky); }
+.ch-sugg b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-sugg small { flex: none; color: var(--muted); font-size: .82rem; }
 .ch-cand legend { padding: 0 6px; font-weight: 800; color: var(--blue-ink); }
 .ch-fields { display: grid; gap: 12px; margin-top: 12px; }
 .ch-fields.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
