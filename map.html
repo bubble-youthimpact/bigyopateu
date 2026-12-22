@@ -74,14 +74,21 @@
   // Either ALL area bubbles or ALL individual pins — never both.
   // Pins show from the first zoom level where at most 10% of pins overlap (worked out from the data).
   var PIN_ZOOM = 15;
-  // Below this zoom, bubbles group by 구 instead of 동
-  var GU_ZOOM = 13;
+  // Below this zoom, bubbles group by 시·군·구 instead of 동, and below SIDO_ZOOM by 시·도
+  var GU_ZOOM = 13, SIDO_ZOOM = 10;
   var GU = {
     '상도동': '동작구', '사당동': '동작구', '반포동': '서초구', '방배동': '서초구', '옥수동': '성동구', '이촌동': '용산구',
     '역삼동': '강남구', '여의도동': '영등포구', '신길동': '영등포구', '영등포동': '영등포구', '명일동': '강동구',
     '가락동': '송파구', '풍납동': '송파구', '장지동': '송파구', '잠실동': '송파구', '신천동': '송파구', '오금동': '송파구',
     '송파동': '송파구', '방이동': '송파구', '석촌동': '송파구', '문정동': '송파구', '마천동': '송파구', '거여동': '송파구'
   };
+  ALL.forEach(function (a) { a.sigungu = a.sigungu || GU[a.dong] || ''; a.sido = a.sido || (GU[a.dong] ? '서울' : ''); a.region = [a.sido, a.sigungu, a.dong].filter(Boolean).join(' '); });
+  // same rule as BP.matchArea in js/core.js
+  function inArea(a, area) {
+    if (!area) return true;
+    if (area.indexOf(' ') < 0 && !/^(서울|경기|인천)$/.test(area)) return a.dong === area;
+    return a.region === area || a.region.indexOf(area + ' ') === 0;
+  }
   var map, popup, popupId = null, markers = [], pinById = {}, data = ALL.slice(), compared = [];
   var params = new URLSearchParams(location.search);
   var focusArea = params.get('area');
@@ -155,20 +162,37 @@
     return { x: (a.lng + 180) / 360 * scale, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale };
   }
 
+  // a pin is "crowded" when another pin is within 22px; checked with a 22px grid so it stays fast for 10,000 pins
   function findPinZoom(list) {
     for (var z = 12; z <= 18; z++) {
-      var pts = list.map(function (a) { return worldPx(a, z); }), crowded = 0;
-      pts.forEach(function (p, i) {
-        for (var j = 0; j < pts.length; j++) {
-          if (j !== i && Math.abs(p.x - pts[j].x) < 22 && Math.abs(p.y - pts[j].y) < 22) { crowded++; break; }
+      var grid = {}, pts = list.map(function (a) {
+        var p = worldPx(a, z), k = Math.floor(p.x / 22) + ':' + Math.floor(p.y / 22);
+        (grid[k] = grid[k] || []).push(p); return p;
+      }), crowded = 0;
+      pts.forEach(function (p) {
+        var cx = Math.floor(p.x / 22), cy = Math.floor(p.y / 22), hit = false;
+        for (var dx = -1; dx <= 1 && !hit; dx++) for (var dy = -1; dy <= 1 && !hit; dy++) {
+          (grid[(cx + dx) + ':' + (cy + dy)] || []).forEach(function (q) { if (q !== p && Math.abs(p.x - q.x) < 22 && Math.abs(p.y - q.y) < 22) hit = true; });
         }
+        if (hit) crowded++;
       });
       if (crowded <= list.length * 0.1) return z;
     }
     return 15;
   }
+  // only what is on screen (plus a margin) is drawn
+  function onScreen(lat, lng, pad) {
+    var b = map.getBounds(), sw = b.getSW(), ne = b.getNE(), dy = (ne.lat() - sw.lat()) * pad, dx = (ne.lng() - sw.lng()) * pad;
+    return lat >= sw.lat() - dy && lat <= ne.lat() + dy && lng >= sw.lng() - dx && lng <= ne.lng() + dx;
+  }
 
+  var lastZoom = null, lastCentre = null;
+  function moved() {
+    var c = map.getCenter(), p = lastCentre && worldPx({ lat: lastCentre.lat(), lng: lastCentre.lng() }, map.getZoom()), q = worldPx({ lat: c.lat(), lng: c.lng() }, map.getZoom());
+    return !p || Math.abs(p.x - q.x) > 120 || Math.abs(p.y - q.y) > 120;
+  }
   function draw() {
+    lastZoom = map.getZoom(); lastCentre = map.getCenter();
     clear();
     if (!data.length) { closePopup(); return; }
 
@@ -176,36 +200,32 @@
       // zoomed out: "N 아파트" bubbles, no pins. Far out they group by 구, closer in by 동,
       // and bubbles that would overlap on screen are merged so they never pile up.
       closePopup();
-      var z = map.getZoom(), byGu = z < GU_ZOOM, groups = {};
+      var z = map.getZoom(), level = z < SIDO_ZOOM ? 0 : z < GU_ZOOM ? 1 : 2, groups = {};
       data.forEach(function (a) {
-        var key = byGu ? (GU[a.dong] || a.dong || '') : (a.dong || '');
+        var key = level === 0 ? (a.sido || a.region) : level === 1 ? (a.sido + ' ' + a.sigungu) : a.region;
         (groups[key] = groups[key] || []).push(a);
       });
-      var clusters = Object.keys(groups).map(function (k) { return { names: [k], items: groups[k] }; });
-      function centre(c) {
-        var x = 0, y = 0;
+      var clusters = Object.keys(groups).map(function (k) {
+        var c = { names: [k.split(' ').pop()], items: groups[k] }, x = 0, y = 0;
         c.items.forEach(function (a) { var p = worldPx(a, z); x += p.x; y += p.y; });
-        return { x: x / c.items.length, y: y / c.items.length };
-      }
-      var merged = true;
-      while (merged) {
-        merged = false;
-        clusters.forEach(function (c) { c.p = centre(c); });
-        outer: for (var i = 0; i < clusters.length; i++) {
-          for (var j = i + 1; j < clusters.length; j++) {
-            if (Math.abs(clusters[i].p.x - clusters[j].p.x) < 104 && Math.abs(clusters[i].p.y - clusters[j].p.y) < 44) {
-              clusters[i].items = clusters[i].items.concat(clusters[j].items);
-              clusters[i].names = clusters[i].names.concat(clusters[j].names);
-              clusters.splice(j, 1);
-              merged = true;
-              break outer;
-            }
+        c.p = { x: x / c.items.length, y: y / c.items.length };
+        return c;
+      }).sort(function (p, q) { return q.items.length - p.items.length; });
+      // bubbles that would overlap on screen join the bigger one next to them (one pass, biggest first)
+      var kept = [];
+      clusters.forEach(function (c) {
+        for (var i = 0; i < kept.length; i++) {
+          if (Math.abs(kept[i].p.x - c.p.x) < 104 && Math.abs(kept[i].p.y - c.p.y) < 44) {
+            kept[i].items = kept[i].items.concat(c.items); kept[i].names = kept[i].names.concat(c.names); return;
           }
         }
-      }
+        kept.push(c);
+      });
+      clusters = kept;
       clusters.forEach(function (c) {
         var lat = 0, lng = 0;
         c.items.forEach(function (a) { lat += a.lat; lng += a.lng; });
+        if (!onScreen(lat / c.items.length, lng / c.items.length, 0.3)) return;
         var pos = new naver.maps.LatLng(lat / c.items.length, lng / c.items.length);
         var cm = new naver.maps.Marker({
           position: pos, map: map, title: c.names.join(', ') + ' ' + c.items.length + '개 단지',
@@ -223,6 +243,7 @@
 
     // zoomed in: every apartment as its own pin, no bubbles
     data.forEach(function (a) {
+      if (!onScreen(a.lat, a.lng, 0.25) && a.id !== popupId) return;
       var m = new naver.maps.Marker({
         position: new naver.maps.LatLng(a.lat, a.lng), map: map, title: a.name,
         icon: { content: pinHtml(a), size: new naver.maps.Size(30, 34), anchor: new naver.maps.Point(2, 34) }
@@ -260,10 +281,10 @@
     if (msg.type === 'filter') {
       var keys = msg.amenities || [];
       data = ALL.filter(function (a) {
-        return (!msg.area || a.dong === msg.area) && keys.every(function (k) { return a[k] === true; });
+        return inArea(a, msg.area) && keys.every(function (k) { return a[k] === true; });
       });
-      draw();
       if (msg.fit) fit(data);
+      draw();
       window.parent.postMessage({ source: 'bigyo-map', type: 'count', count: data.length }, '*');
     }
   });
@@ -288,11 +309,12 @@
       });
       popup = new naver.maps.InfoWindow({ borderWidth: 0, backgroundColor: 'transparent', disableAnchor: true, pixelOffset: new naver.maps.Point(14, -46) });
       naver.maps.Event.addListener(map, 'zoom_changed', draw);
+      naver.maps.Event.addListener(map, 'idle', function () { if (map.getZoom() !== lastZoom || moved()) draw(); });
       naver.maps.Event.addListener(map, 'click', function () { closePopup(); });
       window.addEventListener('resize', function () { map.autoResize(); });
 
       // Start zoomed out, centred on every apartment (or one area if the page asks for it)
-      var first = focusArea ? ALL.filter(function (a) { return a.dong === focusArea; }) : ALL;
+      var first = focusArea ? ALL.filter(function (a) { return inArea(a, focusArea); }) : ALL;
       fit(first.length ? first : ALL);
       if (!focusArea && map.getZoom() > 13) map.setZoom(13);
       if (!focusArea && map.getZoom() < 11) map.setZoom(11);

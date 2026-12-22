@@ -61,7 +61,7 @@
   function sheet(apts) {
     var head = '<thead><tr><th class="rowhead" scope="col"><span class="sr-only">항목</span></th>' + apts.map(function (a) {
       return '<th scope="col"><div class="apt-head">' + BP.photo(a) +
-        '<a href="' + BP.aptUrl(a) + '">' + esc(a.name) + '</a><span class="hint">' + esc(a.dong || '') + '</span>' +
+        '<a href="' + BP.aptUrl(a) + '">' + esc(a.name) + '</a><span class="hint">' + esc(a.sigungu ? a.sigungu + ' ' + a.dong : a.dong || '') + '</span>' +
         '<button type="button" class="remove" data-remove="' + esc(a.id) + '">' + BP.icon('x', 'sm') + '빼기</button></div></th>';
     }).join('') + '</tr></thead>';
 
@@ -84,13 +84,13 @@
 
   BP.page('compare', {
     title: '비교하기 | 비교파트',
+    details: function (ctx) { return (ctx.query.ids ? ctx.query.ids.split(',') : BP.compare.list()).map(BP.get); },
     render: function (ctx) {
       if (ctx.query.ids) BP.compare.set(ctx.query.ids.split(','));
       var ids = BP.compare.list();
       var apts = ids.map(BP.get).filter(Boolean);
       var picker = '<div class="compare-picker">' +
-        '<label><span class="sr-only">단지 추가</span><select class="select" data-add><option value="">단지 추가…</option>' +
-        BP.aptOptions(null, { filter: function (a) { return ids.indexOf(a.id) < 0; } }) + '</select></label>' +
+        BP.aptPicker({ attr: 'data-add', label: '비교할 단지 추가', placeholder: '단지 추가 — 단지명이나 동 이름으로 검색', filter: function (a) { return ids.indexOf(a.id) < 0; } }) +
         '<span class="hint">최대 4개까지 비교할 수 있어요.</span></div>';
 
       return '<div class="page">' +

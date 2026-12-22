@@ -12,7 +12,9 @@
 
   /* ---------- data ---------- */
   var byId = {};
-  DATA.forEach(function (a) { byId[a.id] = a; });
+  // "서울 동작구 상도동" — 시·도, 시·군·구, 읍·면·동 (older data has only the 동)
+  function prep(a) { a.region = [a.sido, a.sigungu, a.dong].filter(Boolean).join(' '); byId[a.id] = a; }
+  DATA.forEach(prep);
   BP.apartments = DATA;
   BP.get = function (id) { return byId[id]; };
   // Apps: swap in newer data downloaded from the website (see js/live-data.js)
@@ -21,16 +23,117 @@
     DATA.length = 0;
     Array.prototype.push.apply(DATA, d.apartments);
     byId = {};
-    DATA.forEach(function (a) { byId[a.id] = a; });
+    DATA.forEach(prep);
+    detailTried = {};
+    Object.keys(window.BIGYO_DETAIL || {}).forEach(mergeDetail);
     var page = BP.parseHash ? BP.parseHash().name : '';
     if (BP.render && (page === 'home' || page === 'apartments' || page === 'saved')) BP.render();
   };
   BP.areas = function () {
-    var seen = [];
-    DATA.forEach(function (a) { if (a.dong && seen.indexOf(a.dong) < 0) seen.push(a.dong); });
-    return seen;
+    var seen = {}, out = [];
+    DATA.forEach(function (a) { if (a.dong && !seen[a.dong]) { seen[a.dong] = 1; out.push(a.dong); } });
+    return out;
   };
-  BP.inArea = function (area) { return DATA.filter(function (a) { return !area || a.dong === area; }); };
+  // area: "" (all) · a 동 name ("상도동", older links) · a region path ("서울", "서울 동작구", "서울 동작구 상도동")
+  BP.matchArea = function (a, area) {
+    if (!area) return true;
+    if (area.indexOf(' ') < 0 && !BP.SIDO[area]) return a.dong === area;
+    return a.region === area || a.region.indexOf(area + ' ') === 0;
+  };
+  BP.inArea = function (area) { return DATA.filter(function (a) { return BP.matchArea(a, area); }); };
+  BP.SIDO = { '서울': '서울특별시', '경기': '경기도', '인천': '인천광역시' };
+  // 시·도 → 시·군·구 → 동 lists, sorted, with apartment counts
+  var regionCache = null;
+  BP.regions = function () {
+    if (regionCache && regionCache.n === DATA.length) return regionCache.tree;
+    var tree = {};
+    DATA.forEach(function (a) {
+      if (!a.sido) return;
+      var s = tree[a.sido] = tree[a.sido] || { n: 0, gu: {} };
+      var g = s.gu[a.sigungu] = s.gu[a.sigungu] || { n: 0, dong: {} };
+      s.n++; g.n++; g.dong[a.dong] = (g.dong[a.dong] || 0) + 1;
+    });
+    regionCache = { n: DATA.length, tree: tree };
+    return tree;
+  };
+  BP.dongCount = function () { var n = 0, t = BP.regions(); Object.keys(t).forEach(function (s) { Object.keys(t[s].gu).forEach(function (g) { n += Object.keys(t[s].gu[g].dong).length; }); }); return n; };
+  BP.areaLabel = function (area) { return area ? (area.indexOf(' ') < 0 && !BP.SIDO[area] ? area : area.split(' ').slice(-1)[0]) : '전체'; };
+  var KO = function (x, y) { return x.localeCompare(y, 'ko'); };
+  var SIDO_ORDER = ['서울', '경기', '인천'];
+  // Three linked selects (시·도 / 시·군·구 / 동). The current area is kept in data-area on the wrapper.
+  BP.regionPicker = function (area, opts) {
+    opts = opts || {};
+    var tree = BP.regions(), parts = area && (area.indexOf(' ') >= 0 || BP.SIDO[area]) ? area.split(' ') : [];
+    var sido = parts[0] || '', gu = parts.length > 2 ? parts.slice(1, -1).join(' ') : (parts[1] || ''), dong = parts.length > 2 ? parts[parts.length - 1] : '';
+    if (parts.length === 2) { gu = parts[1]; dong = ''; }
+    if (sido && tree[sido] && gu && !tree[sido].gu[gu]) { gu = parts.slice(1).join(' '); dong = ''; }
+    var sidos = Object.keys(tree).sort(function (x, y) { return SIDO_ORDER.indexOf(x) - SIDO_ORDER.indexOf(y); });
+    var gus = sido && tree[sido] ? Object.keys(tree[sido].gu).sort(KO) : [];
+    var dongs = sido && gu && tree[sido] && tree[sido].gu[gu] ? Object.keys(tree[sido].gu[gu].dong).sort(KO) : [];
+    function opt(v, label, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(label) + '</option>'; }
+    return '<div class="region-pick' + (opts.cls ? ' ' + opts.cls : '') + '" data-region-pick>' +
+      '<label><span class="sr-only">시·도</span><select class="select" data-level="0">' + opt('', '전체 지역', !sido) + sidos.map(function (k) { return opt(k, k, k === sido); }).join('') + '</select></label>' +
+      '<label><span class="sr-only">시·군·구</span><select class="select" data-level="1"' + (sido ? '' : ' disabled') + '>' + opt('', sido ? '시·군·구 전체' : '시·군·구', !gu) + gus.map(function (k) { return opt(k, k, k === gu); }).join('') + '</select></label>' +
+      '<label><span class="sr-only">읍·면·동</span><select class="select" data-level="2"' + (gu ? '' : ' disabled') + '>' + opt('', gu ? '동 전체' : '읍·면·동', !dong) + dongs.map(function (k) { return opt(k, k, k === dong); }).join('') + '</select></label>' +
+    '</div>';
+  };
+  // Call once on a container; onChange(area) runs when any of its region pickers changes
+  BP.bindRegionPicker = function (root, onChange, opts) {
+    root.addEventListener('change', function (e) {
+      var sel = e.target.closest('[data-region-pick] select');
+      if (!sel) return;
+      var box = sel.closest('[data-region-pick]'), lv = +sel.getAttribute('data-level');
+      var v = [0, 1, 2].map(function (i) { return i <= lv ? box.querySelector('[data-level="' + i + '"]').value : ''; });
+      if (!v[0]) v = ['', '', '']; else if (!v[1]) v[2] = '';
+      var area = v.filter(Boolean).join(' ');
+      root.querySelectorAll('[data-region-pick]').forEach(function (b) { b.outerHTML = BP.regionPicker(area, opts); });
+      onChange(area);
+    });
+  };
+
+  /* ---------- details (schools, shops, academies …) of the larger data set, loaded per 시·군·구 ---------- */
+  var detailWait = {}, detailTried = {};
+  function mergeDetail(c) {
+    var d = (window.BIGYO_DETAIL || {})[c];
+    if (!d) return false;
+    Object.keys(d).forEach(function (id) { var a = byId[id]; if (a && !a._full) { Object.assign(a, d[id]); a._full = true; } });
+    return true;
+  }
+  BP.hasDetails = function (a) { return !a || !a.d || a._full || detailTried[a.d] || (mergeDetail(a.d) && !!a._full); };
+  // called by each detail file when it has loaded
+  BP.detailLoaded = function (c) { mergeDetail(c); };
+  function loadChunk(c, want, done) {
+    if (detailWait[c]) { detailWait[c].push(done); return; }
+    detailWait[c] = [done];
+    var path = 'js/data/detail/' + c + '.js', site = (CONFIG.siteUrl || '').replace(/\/?$/, '/');
+    function finish() {
+      detailTried[c] = true;
+      var cbs = detailWait[c]; detailWait[c] = null;
+      cbs.forEach(function (f) { f(); });
+    }
+    function add(src, next) {
+      var s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = function () { mergeDetail(c); next(); };
+      s.onerror = next;
+      document.head.appendChild(s);
+    }
+    add(path, function () {
+      // apps: apartments newer than the app have their details only on the website
+      var missing = want.some(function (a) { return !a._full; });
+      if (missing && BP.inApp && site.length > 1 && !/^https?:\/\/[^/]*appassets/.test(site)) add(site + path, finish);
+      else finish();
+    });
+  }
+  // Load the details of these apartments, then call done. Returns true (and skips done) when nothing is missing.
+  BP.needDetails = function (list, done) {
+    var want = {};
+    list.forEach(function (a) { if (a && !BP.hasDetails(a)) (want[a.d] = want[a.d] || []).push(a); });
+    var keys = Object.keys(want), left = keys.length;
+    if (!left) return true;          // nothing to load (done is not called)
+    keys.forEach(function (c) { loadChunk(c, want[c], function () { if (--left === 0) done(); }); });
+    return false;
+  };
 
   BP.AMENITIES = [
     { key: 'playground', label: '놀이터' },
@@ -246,15 +349,101 @@
   /* ---------- apartment picker (select element) ---------- */
   BP.aptOptions = function (selected, opts) {
     opts = opts || {};
-    var list = DATA.filter(opts.filter || function () { return true; });
-    return BP.areas().map(function (area) {
-      var items = list.filter(function (a) { return a.dong === area; });
-      if (!items.length) return '';
-      return '<optgroup label="' + esc(area) + '">' + items.map(function (a) {
+    var list = DATA.filter(opts.filter || function () { return true; }), groups = {}, order = [];
+    list.forEach(function (a) {
+      var k = a.region || a.dong || '';
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(a);
+    });
+    return order.map(function (area) {
+      return '<optgroup label="' + esc(area) + '">' + groups[area].map(function (a) {
         return '<option value="' + esc(a.id) + '"' + (a.id === selected ? ' selected' : '') + '>' + esc(a.name) + '</option>';
       }).join('') + '</optgroup>';
     }).join('');
   };
+
+  /* ---------- apartment picker (search box, for long lists) ----------
+   * Same use as a <select data-add>: listen for "change" on [attr] and read e.target.value (the apartment id). */
+  var squash = function (s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); };
+  BP.findApts = function (term, filter, max) {
+    var q = squash(term);
+    if (!q) return [];
+    var starts = [], rest = [];
+    for (var i = 0; i < DATA.length; i++) {
+      var a = DATA[i];
+      if (filter && !filter(a)) continue;
+      var n = squash(a.name);
+      if (n.indexOf(q) === 0) starts.push(a);
+      else if (n.indexOf(q) > 0 || squash(a.region + a.name).indexOf(q) >= 0) rest.push(a);
+      if (starts.length >= (max || 8)) break;
+    }
+    return starts.concat(rest).slice(0, max || 8);
+  };
+  var pickers = {}, pickerSeq = 0;
+  BP.aptPicker = function (opts) {
+    var id = 'apt-pick-' + (++pickerSeq);
+    pickers[id] = opts;
+    var cur = opts.selected && byId[opts.selected];
+    return '<div class="apt-pick" data-apt-pick="' + id + '">' +
+      '<label class="search-box">' + BP.icon('search') + '<span class="sr-only">' + esc(opts.label || '아파트 검색') + '</span>' +
+        '<input class="input" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + id + '-list" autocomplete="off" placeholder="' + esc(opts.placeholder || '단지명이나 동 이름으로 검색') + '" value="' + esc(cur ? cur.name : '') + '"' + (opts.disabled ? ' disabled' : '') + '></label>' +
+      '<ul class="apt-pick-list" id="' + id + '-list" role="listbox" hidden></ul>' +
+      '<input type="hidden" ' + opts.attr + ' value="' + esc(cur ? cur.id : '') + '">' +
+    '</div>';
+  };
+  function pickerList(box, show) {
+    var o = pickers[box.getAttribute('data-apt-pick')] || {}, input = box.querySelector('input[type=search]'), ul = box.querySelector('.apt-pick-list');
+    var found = show ? BP.findApts(input.value, o.filter, 8) : [];
+    ul.innerHTML = found.map(function (a, i) {
+      return '<li role="option" id="' + ul.id + '-' + i + '" data-id="' + esc(a.id) + '"><b>' + esc(a.name) + '</b><small>' + esc(a.region || a.dong || '') + '</small></li>';
+    }).join('') || (show && input.value.trim() ? '<li class="none" aria-disabled="true">찾는 단지가 없어요</li>' : '');
+    ul.hidden = !ul.innerHTML;
+    input.setAttribute('aria-expanded', String(!ul.hidden));
+    input.removeAttribute('aria-activedescendant');
+  }
+  function pickerChoose(box, li) {
+    var a = byId[li.getAttribute('data-id')];
+    if (!a) return;
+    var o = pickers[box.getAttribute('data-apt-pick')] || {};
+    var hidden = box.querySelector('input[type=hidden]');
+    box.querySelector('input[type=search]').value = o.keepText ? a.name : '';
+    pickerList(box, false);
+    hidden.value = a.id;
+    hidden.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  document.addEventListener('input', function (e) {
+    var box = e.target.closest && e.target.closest('[data-apt-pick]');
+    if (box && e.target.type === 'search') pickerList(box, true);
+  });
+  document.addEventListener('mousedown', function (e) {
+    var li = e.target.closest && e.target.closest('.apt-pick-list li[data-id]');
+    if (li) { e.preventDefault(); pickerChoose(li.closest('[data-apt-pick]'), li); }
+  });
+  document.addEventListener('click', function (e) {
+    var li = e.target.closest && e.target.closest('.apt-pick-list li[data-id]');
+    if (li) pickerChoose(li.closest('[data-apt-pick]'), li);
+  });
+  document.addEventListener('focusout', function (e) {
+    var box = e.target.closest && e.target.closest('[data-apt-pick]');
+    if (box) setTimeout(function () { if (!box.contains(document.activeElement)) pickerList(box, false); }, 150);
+  });
+  document.addEventListener('keydown', function (e) {
+    var box = e.target.closest && e.target.closest('[data-apt-pick]');
+    if (!box || e.target.type !== 'search') return;
+    var ul = box.querySelector('.apt-pick-list'), items = [].slice.call(ul.querySelectorAll('li[data-id]'));
+    var cur = ul.querySelector('.is-active'), i = items.indexOf(cur);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (ul.hidden) { pickerList(box, true); items = [].slice.call(ul.querySelectorAll('li[data-id]')); }
+      if (!items.length) return;
+      i = e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+      items.forEach(function (li) { li.classList.remove('is-active'); });
+      items[i].classList.add('is-active');
+      e.target.setAttribute('aria-activedescendant', items[i].id);
+    } else if (e.key === 'Enter') {
+      if (cur || items.length === 1) { e.preventDefault(); pickerChoose(box, cur || items[0]); }
+    } else if (e.key === 'Escape') pickerList(box, false);
+  });
 
   /* ---------- router ---------- */
   BP.pages = {};
@@ -365,6 +554,14 @@
     var page = BP.pages[r.name] || BP.pages.notfound;
     var view = document.getElementById('view');
     var ctx = { params: r.params, query: r.query };
+    // pages that show details (schools, shops …) of apartments from the larger data set load them first
+    if (page.details) {
+      var need = page.details(ctx).filter(Boolean), key = BP.route();
+      if (!BP.needDetails(need, function () { if (BP.route() === key) BP.render(); })) {
+        if (!view.querySelector('.detail-loading')) view.innerHTML = '<div class="page detail-loading" role="status"><p class="muted">단지 정보를 불러오는 중…</p></div>';
+        return;
+      }
+    }
     var holder = document.createElement('div');
     holder.className = 'route route-' + r.name;
     holder.innerHTML = page.render(ctx);

@@ -37,6 +37,7 @@
   BP.page('commute', {
     title: '출퇴근 스트레스 | 비교파트',
     keepScroll: false,
+    details: function (ctx) { var a = BP.get(ctx.query.id); return [a && usable(a) ? a : BP.apartments.filter(usable)[0]]; },
     render: function (ctx) {
       var a = BP.get(ctx.query.id);
       if (!a || !usable(a)) a = BP.apartments.filter(usable)[0];
@@ -44,7 +45,7 @@
       var c = BP.commute(a), g = c.grade;
       var maxBar = Math.max.apply(null, BP.apartments.filter(usable).map(function (x) { return Math.max(x.toGangnam, x.toYeouido, x.toGwanghwamun); }));
 
-      var ranking = BP.inArea(a.dong).filter(usable).map(function (x) { return { a: x, c: BP.commute(x) }; })
+      var ranking = BP.inArea(a.region || a.dong).filter(usable).map(function (x) { return { a: x, c: BP.commute(x) }; })
         .sort(function (p, q) { return p.c.total - q.c.total; });
       var maxTotal = Math.max.apply(null, ranking.map(function (r) { return r.c.total; }));
 
@@ -52,7 +53,7 @@
         '<div class="page-head"><div><h1>집을 고를 때, 출퇴근도 함께</h1><p>세 업무지구까지의 평균 이동시간에 역까지 걷는 시간을 더해 출퇴근 부담을 하나의 숫자로 보여드려요.</p></div></div>' +
         '<div class="commute-layout">' +
           '<section class="panel">' +
-            '<label class="field" style="margin-bottom:12px"><span>아파트 선택</span><select class="select" data-pick>' + BP.aptOptions(a.id, { filter: usable }) + '</select></label>' +
+            '<div class="field" style="margin-bottom:12px"><span>아파트 선택</span>' + BP.aptPicker({ attr: 'data-pick', selected: a.id, keepText: true, label: '아파트 선택', filter: usable }) + '</div>' +
             '<div style="display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem;margin-top:18px"><span>주요 업무지구</span><span>편도, 대중교통</span></div>' +
             DEST.map(function (d) {
               return '<div class="dest-row"><span class="dest-chip" style="background:' + d.color + '22;color:' + d.color + '">' + d.short[0] + '</span><span>' + d.label + '</span><span class="val">' + a[d.key] + '<small>분</small></span></div>';

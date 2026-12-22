@@ -25,7 +25,7 @@
 
   function count() {
     return BP.apartments.filter(function (a) {
-      return (!state.area || a.dong === state.area) && BP.hasAll(a, state.amenities);
+      return a.lat != null && BP.matchArea(a, state.area) && BP.hasAll(a, state.amenities);
     }).length;
   }
 
@@ -43,11 +43,7 @@
       return '<button type="button" class="chip' + (on ? ' is-on' : '') + '" data-amenity="' + m.key + '" aria-pressed="' + on + '">' + m.label + '</button>';
     }).join('');
   }
-  function areaChips() {
-    return ['<button type="button" class="chip' + (!state.area ? ' is-on' : '') + '" data-area="">전체</button>'].concat(BP.areas().map(function (a) {
-      return '<button type="button" class="chip' + (state.area === a ? ' is-on' : '') + '" data-area="' + BP.esc(a) + '">' + BP.esc(a) + '</button>';
-    })).join('');
-  }
+  function areaPicker() { return BP.regionPicker(state.area, { cls: 'region-pick-stack' }); }
 
   BP.page('home', {
     title: '비교파트 · 실거주 데이터로 비교하는 아파트',
@@ -61,11 +57,11 @@
       return '<div class="home">' +
         '<aside class="home-side" aria-label="메뉴와 필터">' +
           '<a class="brand side-brand" href="#/" aria-label="비교파트 홈">' + BP.logo + '<span>BigyoPateu</span></a>' +
-          '<h1>살아본 사람의 데이터로 고르는 아파트</h1><p class="lede">서울 ' + BP.areas().length + '개 동, ' + BP.apartments.length + '개 단지를 지도에서 바로 비교해 보세요.</p>' +
+          '<h1>살아본 사람의 데이터로 고르는 아파트</h1><p class="lede">서울·경기·인천 ' + BP.n(BP.dongCount()) + '개 동, ' + BP.n(BP.apartments.length) + '개 단지를 지도에서 바로 비교해 보세요.</p>' +
           '<ul class="menu-list">' + menu.map(function (m) {
             return '<li><a href="' + m.href + '"><span class="icon-tile">' + BP.icon(m.icon, 'sm') + '</span>' + m.label + '</a></li>';
           }).join('') + '</ul>' +
-          '<h2>지역</h2><div class="chip-row" data-area-chips>' + areaChips() + '</div>' +
+          '<h2>지역</h2>' + areaPicker() +
           '<h2>커뮤니티 시설</h2><div class="chip-row" data-amenity-chips>' + amenityChips() + '</div>' +
         '</aside>' +
         '<section class="home-map" aria-label="아파트 지도">' +
@@ -74,7 +70,7 @@
           '<iframe id="map-frame" title="아파트 위치 지도" src="' + mapSrc() + '" loading="eager"></iframe>' +
         '</section>' +
         '<div class="home-mobile-extra">' +
-          '<h2>지역</h2><div class="chip-row" data-area-chips>' + areaChips() + '</div>' +
+          '<h2>지역</h2>' + areaPicker() +
           '<h2>커뮤니티 시설</h2><div class="chip-row" data-amenity-chips>' + amenityChips() + '</div>' +
           '<h2>분석 도구</h2><div class="quick-grid">' + BP.TOOLS.map(function (t) {
             return '<a href="#/' + t.route + '"><span class="icon-tile">' + BP.icon(t.icon) + '</span>' + t.title + '</a>';
@@ -86,18 +82,18 @@
       var ft = document.querySelector('.app-footer'); if (ft) ft.hidden = window.innerWidth > 1080;
       root.addEventListener('click', function (e) {
         var am = e.target.closest('[data-amenity]');
-        var ar = e.target.closest('[data-area]');
-        if (am) {
-          var k = am.getAttribute('data-amenity'), i = state.amenities.indexOf(k);
-          if (i >= 0) state.amenities.splice(i, 1); else state.amenities.push(k);
-        } else if (ar) {
-          state.area = ar.getAttribute('data-area');
-        } else return;
+        if (!am) return;
+        var k = am.getAttribute('data-amenity'), i = state.amenities.indexOf(k);
+        if (i >= 0) state.amenities.splice(i, 1); else state.amenities.push(k);
         root.querySelectorAll('[data-amenity-chips]').forEach(function (el) { el.innerHTML = amenityChips(); });
-        root.querySelectorAll('[data-area-chips]').forEach(function (el) { el.innerHTML = areaChips(); });
         root.querySelector('[data-map-count]').textContent = count();
-        sendFilter(!!ar);
+        sendFilter(false);
       });
+      BP.bindRegionPicker(root, function (area) {
+        state.area = area;
+        root.querySelector('[data-map-count]').textContent = count();
+        sendFilter(true);
+      }, { cls: 'region-pick-stack' });
     }
   });
 

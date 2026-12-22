@@ -1256,3 +1256,32 @@ body:has(.lib-reader[open]) { overflow: hidden; }
   .lib-reader-head, .lib-reader-foot { height: 45px; min-height: 0; }
   .lib-reader .lib-stage { height: calc(100dvh - var(--bars)) !important; aspect-ratio: auto; }
 }
+
+/* ---------- 지역 선택 (시·도 / 시·군·구 / 동) · 단지 검색 선택 ---------- */
+.region-pick { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
+.region-pick .select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.region-pick .select:disabled { opacity: .55; cursor: default; }
+.list-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; }
+.home-side .region-pick { grid-template-columns: 1fr; padding: 0 10px; gap: 8px; }
+.home-side .region-pick .select { background-color: var(--navy-2); border-color: var(--on-navy-line); color: var(--on-navy); }
+.home-mobile-extra .region-pick { margin-bottom: 22px; }
+.more-row { display: flex; justify-content: center; margin: 22px 0 8px; }
+.more-row .btn small { color: var(--muted); font-weight: 600; margin-left: 6px; }
+.apt-pick { position: relative; width: 100%; max-width: 420px; }
+.compare-picker .apt-pick { flex: 1 1 280px; }
+.apt-pick-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; max-height: 320px; overflow-y: auto;
+  background: var(--white); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(14, 27, 63, .14); }
+.apt-pick-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+.apt-pick-list li:hover, .apt-pick-list li.is-active { background: var(--sky); }
+.apt-pick-list li.none { color: var(--muted); cursor: default; background: none; }
+.apt-pick-list b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.apt-pick-list small { flex: none; color: var(--muted); font-size: .8rem; }
+.detail-loading { min-height: 50vh; display: grid; place-items: center; }
+@media (max-width: 720px) {
+  .list-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .list-toolbar .region-pick { grid-column: 1 / -1; grid-row: 2; }
+  .list-toolbar .search-box { grid-column: 1 / -1; }
+  .apt-pick { max-width: none; }
+  .apt-pick-list small { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.home-side .region-pick option { color: #151a28; background: #fff; }

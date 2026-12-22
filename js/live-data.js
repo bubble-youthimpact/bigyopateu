@@ -1,7 +1,7 @@
 /*
  * Apps only: get new apartment data from bigyopateu.com without a store update.
  * - On start, use the newest data saved from an earlier download (if newer than the data built into the app).
- * - After the page loads, download js/data/apartments.json from the website; if it is newer, save it and use it.
+ * - After the page loads, download js/data/live.json from the website (apps 1.4 and older read apartments.json); if it is newer, save it and use it.
  * - No internet, or anything goes wrong → the app keeps using the data it already has.
  * Only data is downloaded; the app's screens and code always come from the app itself.
  */
@@ -23,11 +23,11 @@
   window.addEventListener('load', function () {
     var site = (window.BIGYO_CONFIG || {}).siteUrl;
     if (!site || !window.fetch) return;
-    fetch(site + 'js/data/apartments.json', { cache: 'no-store' })
+    fetch(site + 'js/data/live.json', { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!valid(d) || ver(d) <= ver(window.BIGYO_DATA)) return;
-        try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+        try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { try { localStorage.removeItem(KEY); } catch (e2) {} }   // too big to keep: downloaded again next time
         if (window.BP && BP.replaceData) BP.replaceData(d);
       })
       .catch(function () {});

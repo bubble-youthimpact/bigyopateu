@@ -26,21 +26,25 @@
   function filtered(q) {
     var term = (q.q || '').trim().toLowerCase();
     var amen = (q.amenities || '').split(',').filter(Boolean);
+    var t2 = term.replace(/\s+/g, '');
     var list = BP.apartments.filter(function (a) {
-      return (!q.area || a.dong === q.area) &&
-        (!term || a.name.toLowerCase().indexOf(term) >= 0 || (a.dong || '').indexOf(term) >= 0 || (a.builder || '').toLowerCase().indexOf(term) >= 0) &&
+      return BP.matchArea(a, q.area) &&
+        (!term || a.name.toLowerCase().replace(/\s+/g, '').indexOf(t2) >= 0 || (a.region || '').replace(/\s+/g, '').indexOf(t2) >= 0 || (a.builder || '').toLowerCase().indexOf(term) >= 0) &&
         BP.hasAll(a, amen);
     });
     return list.sort((SORTS[q.sort] || SORTS.name).fn);
   }
 
-  function listHtml(q) {
+  var PAGE = 60;
+  function listHtml(q, shown) {
     var list = filtered(q);
     if (!list.length) {
       return '<div class="panel empty"><strong>조건에 맞는 단지가 없어요</strong>검색어를 줄이거나 시설 필터를 해제해 보세요.</div>';
     }
-    return '<p class="result-count">' + (q.area ? esc(q.area) + ' ' : '') + '<b>' + list.length + '</b>개 단지</p>' +
-      '<div class="apt-grid">' + list.map(function (a) { return BP.aptCard(a); }).join('') + '</div>';
+    shown = Math.min(list.length, shown || PAGE);
+    return '<p class="result-count">' + (q.area ? esc(q.area) + ' ' : '') + '<b>' + BP.n(list.length) + '</b>개 단지</p>' +
+      '<div class="apt-grid">' + list.slice(0, shown).map(function (a) { return BP.aptCard(a); }).join('') + '</div>' +
+      (shown < list.length ? '<div class="more-row"><button type="button" class="btn btn-ghost" data-more>더 보기 <small>' + BP.n(shown) + ' / ' + BP.n(list.length) + '</small></button></div>' : '');
   }
 
   BP.page('apartments', {
@@ -49,13 +53,13 @@
       var q = ctx.query;
       var amen = (q.amenities || '').split(',').filter(Boolean);
       return '<div class="page">' +
-        '<div class="page-head"><div><h1>모든 아파트</h1><p>서울 ' + BP.areas().length + '개 동, ' + BP.apartments.length + '개 단지를 실거주 데이터로 살펴보세요.</p></div></div>' +
+        '<div class="page-head"><div><h1>모든 아파트</h1><p>서울·경기·인천 ' + BP.n(BP.dongCount()) + '개 동, ' + BP.n(BP.apartments.length) + '개 단지를 실거주 데이터로 살펴보세요.</p></div></div>' +
         (BP.inApp ? '<nav class="app-tools" aria-label="분석 도구">' + BP.TOOLS.map(function (t) {
           return '<a href="#/' + t.route + '">' + BP.icon(t.icon, 'sm') + t.title + '</a>';
         }).join('') + '</nav>' : '') +
         '<div class="list-toolbar">' +
           '<label class="search-box">' + BP.icon('search') + '<span class="sr-only">키워드 검색</span><input class="input" type="search" name="q" placeholder="단지명, 지역, 건설사로 검색" value="' + esc(q.q || '') + '" autocomplete="off"></label>' +
-          '<label><span class="sr-only">지역</span><select class="select" name="area"><option value="">전체 지역</option>' + BP.areas().map(function (a) { return '<option' + (q.area === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></label>' +
+          BP.regionPicker(q.area) +
           '<label><span class="sr-only">정렬</span><select class="select" name="sort">' + Object.keys(SORTS).map(function (k) { return '<option value="' + k + '"' + ((q.sort || 'name') === k ? ' selected' : '') + '>' + SORTS[k].label + '</option>'; }).join('') + '</select></label>' +
         '</div>' +
         '<div class="chip-row filter-strip" aria-label="커뮤니티 시설 필터">' + BP.AMENITIES.map(function (m) {
@@ -68,10 +72,13 @@
     mount: function (root, ctx) {
       var q = Object.assign({}, ctx.query);
       var list = root.querySelector('[data-list]');
-      function update() { BP.setQuery(q); list.innerHTML = listHtml(q); BP.refreshTray(); }
-      root.querySelector('input[name=q]').addEventListener('input', function (e) { q.q = e.target.value; update(); });
-      root.querySelector('select[name=area]').addEventListener('change', function (e) { q.area = e.target.value; update(); });
-      root.querySelector('select[name=sort]').addEventListener('change', function (e) { q.sort = e.target.value; update(); });
+      var shown = PAGE;
+      function update(keep) { if (!keep) shown = PAGE; BP.setQuery(q); list.innerHTML = listHtml(q, shown); BP.linkify(list); BP.refreshTray(); }
+      var typing;
+      root.querySelector('input[name=q]').addEventListener('input', function (e) { q.q = e.target.value; clearTimeout(typing); typing = setTimeout(update, 120); });
+      BP.bindRegionPicker(root, function (area) { q.area = area; update(); });
+      list.addEventListener('click', function (e) { if (e.target.closest('[data-more]')) { shown += PAGE * 2; update(true); } });
+      root.querySelector('select[name=sort]').addEventListener('change', function (e) { q.sort = e.target.value; update(false); });
       root.querySelector('.filter-strip').addEventListener('click', function (e) {
         var b = e.target.closest('[data-amenity]'); if (!b) return;
         var amen = (q.amenities || '').split(',').filter(Boolean), k = b.getAttribute('data-amenity'), i = amen.indexOf(k);
@@ -99,8 +106,14 @@
     }).join('') + '</div>';
   }
 
+  function academyList(items) {
+    if (!items || !items.length) return null;
+    return items.map(function (x) { return x.name + (x.value ? ' (' + x.value + ')' : ''); });
+  }
+
   BP.page('apt', {
     title: function (ctx) { var a = BP.get(ctx.params[0]); return (a ? a.name : '아파트') + ' | 비교파트'; },
+    details: function (ctx) { return [BP.get(ctx.params[0])]; },
     render: function (ctx) {
       var a = BP.get(ctx.params[0]);
       if (!a) return BP.pages.notfound.render();
@@ -129,11 +142,12 @@
         ['건폐율', a.bcr != null ? a.bcr + '%' : null],
         ['관리비', a.fee || null]
       ];
+      if (a.rebuildStatus) basic2.push(['재건축·리모델링', esc(a.rebuildStatus)]);
 
       return '<div class="page">' + BP.backLink('#/apartments') +
         '<section class="detail-hero">' + BP.photo(a) +
           '<div class="hero-text">' +
-            '<div><span class="area">' + esc(a.dong || '') + '</span><h1>' + esc(a.name) + '</h1>' +
+            '<div><span class="area">' + esc(a.region || a.dong || '') + '</span><h1>' + esc(a.name) + '</h1>' +
               '<p class="sub">' + [a.builder, a.approved && a.approved + ' 사용승인'].filter(Boolean).map(esc).join(', ') + '</p></div>' +
             '<div class="detail-actions">' + BP.compareButton(a) + BP.saveButton(a) +
               '<button type="button" class="btn btn-ghost" data-share="' + esc(a.id) + '">' + BP.icon('share', 'sm') + '<span>공유</span></button>' +
@@ -160,8 +174,8 @@
 
           '<section class="panel"><h2 class="panel-title">교육 시설</h2>' +
             (a.eduScore != null ? '<div class="score-row" style="margin-bottom:18px"><span class="medal sm">' + a.eduScore + '</span><div><div class="label">교육 환경 점수</div><div style="font-weight:750">' + a.eduScore + '점</div></div></div>' : '') +
-            kv(schoolRows) +
-            '<p class="hint" style="margin:16px 0 0"><a href="#/school?ids=' + encodeURIComponent(a.id) + '">학원까지 거리와 함께 비교하기</a></p></section>' +
+            kv(schoolRows.concat(a.d ? [['수학 학원', academyList(a.mathAcademies)], ['영어 학원', academyList(a.engAcademies)]] : [])) +
+            (a.eduScore != null ? '<p class="hint" style="margin:16px 0 0"><a href="#/school?ids=' + encodeURIComponent(a.id) + '">학원까지 거리와 함께 비교하기</a></p>' : '') + '</section>' +
 
           '<section class="panel span-2"><h2 class="panel-title">커뮤니티와 편의시설</h2>' +
             '<div class="amenity-grid">' + amenityHtml + '</div>' + kv([
