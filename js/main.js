@@ -32,6 +32,7 @@
     item({ href: '#/compare', icon: 'compare', label: '비교하기', nav: 'compare', count: true }) +
     toolsGroup +
     item({ href: '#/challenge', icon: 'trophy', label: '우리 집을 찾아줘! 챌린지', nav: 'challenge' }) +
+    item({ href: '#/info', icon: 'book', label: '부동산 정보실', nav: 'info' }) +
     item({ href: '#/about', icon: 'info', label: '비교파트 소개', nav: 'about' });
 
   var toggle = document.querySelector('.menu-toggle');

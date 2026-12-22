@@ -56,7 +56,7 @@
         { href: '#/about', icon: 'info', label: '비교파트 소개' },
         { href: '#/apartments', icon: 'building', label: '모든 아파트 보기' }
       ].concat(BP.TOOLS.map(function (t) { return { href: '#/' + t.route, icon: t.icon, label: t.title }; }))
-        .concat([{ href: '#/challenge', icon: 'trophy', label: '우리 집을 찾아줘! 챌린지' }]);
+        .concat([{ href: '#/challenge', icon: 'trophy', label: '우리 집을 찾아줘! 챌린지' }, { href: '#/info', icon: 'book', label: '부동산 정보실' }]);
 
       return '<div class="home">' +
         '<aside class="home-side" aria-label="메뉴와 필터">' +
