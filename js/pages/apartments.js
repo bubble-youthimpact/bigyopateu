@@ -3,8 +3,9 @@
   'use strict';
   var esc = BP.esc, dash = BP.dash;
 
+  var KO = new Intl.Collator('ko');
   var SORTS = {
-    name: { label: '이름순', fn: function (a, b) { return ((b.image ? 1 : 0) - (a.image ? 1 : 0)) || a.name.localeCompare(b.name, 'ko'); } },
+    name: { label: '이름순', fn: function (a, b) { return ((b.image ? 1 : 0) - (a.image ? 1 : 0)) || KO.compare(a.name, b.name); } },
     households: { label: '세대수 많은 순', fn: function (a, b) { return (b.households || 0) - (a.households || 0); } },
     newest: { label: '최근 준공 순', fn: function (a, b) { return (b.approvedYear || 0) - (a.approvedYear || 0); } },
     subway: { label: '역에서 가까운 순', fn: function (a, b) { return (a.subwayMin == null ? 999 : a.subwayMin) - (b.subwayMin == null ? 999 : b.subwayMin); } }
@@ -143,6 +144,7 @@
         ['관리비', a.fee || null]
       ];
       if (a.rebuildStatus) basic2.push(['재건축·리모델링', esc(a.rebuildStatus)]);
+      if (a.address || a.jibun) basic.push(['주소', esc(a.address || a.jibun) + (a.address && a.jibun ? '<br><small class="muted">' + esc(a.jibun) + '</small>' : '')]);
 
       return '<div class="page">' + BP.backLink('#/apartments') +
         '<section class="detail-hero">' + BP.photo(a) +
@@ -161,6 +163,7 @@
           '<div><dt>준공 후</dt><dd>' + (age != null ? age + '<small>년</small>' : '-') + '</dd></div>' +
           '<div><dt>지하철역까지 도보</dt><dd>' + (a.subwayMin != null ? a.subwayMin + '<small>분</small>' : '-') + '</dd></div>' +
         '</dl>' +
+        (a.features && !a.review ? '<p class="hint detail-note">' + esc(a.features) + '</p>' : '') +
         (a.review ? '<figure class="verdict">' + BP.icon('message') + '<figcaption><p>' + esc(a.review) + '</p><small>비교파트 한줄평</small></figcaption></figure>' : '') +
 
         '<div class="detail-grid">' +
@@ -168,8 +171,11 @@
 
           '<section class="panel"><h2 class="panel-title">대중교통과 업무지구</h2>' + kv([
             ['가까운 지하철역', dash(a.subway)],
-            ['역까지 도보', a.subwayMin != null ? a.subwayMin + '분' : null]
-          ]) + '<div style="margin-top:20px">' + timeBars(a) + '</div>' +
+            ['역까지 도보', a.subwayMin != null ? a.subwayMin + '분' : null],
+            a.rail ? ['가까운 철도역', esc(a.rail)] : null,
+            a.terminal ? ['버스터미널', esc(a.terminal)] : null,
+            a.cityHall ? ['시·군·구청', esc(a.cityHall)] : null
+          ]) + (a.toGangnam != null || a.toYeouido != null || a.toGwanghwamun != null ? '<div style="margin-top:20px">' + timeBars(a) + '</div>' : '') +
           (BP.commute(a) ? '<p class="hint" style="margin:16px 0 0"><a href="#/commute?id=' + encodeURIComponent(a.id) + '">출퇴근 스트레스 등급 보기</a></p>' : '') + '</section>' +
 
           '<section class="panel"><h2 class="panel-title">교육 시설</h2>' +
@@ -187,6 +193,7 @@
             (a.valueScore != null ? '<div class="score-row"><span class="medal sm">' + a.valueScore + '</span><div><div class="label">저평가 점수</div><div style="font-weight:750">' + a.valueScore + '점 <a class="hint" href="#/value?area=' + encodeURIComponent(a.dong || '') + '">비슷한 단지 찾기</a></div></div></div>' : '') +
           '</div></section>' : '') +
         '</div>' +
+        (a.notes ? '<p class="hint detail-note">자료 범위: ' + esc(a.notes) + ' · 공공데이터 기준이며 실제와 다를 수 있어요.</p>' : '') +
       '</div>';
     }
   });

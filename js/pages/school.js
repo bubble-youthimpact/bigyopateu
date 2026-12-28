@@ -77,6 +77,7 @@
 
   BP.page('school', {
     title: '최적의 학군 | 비교파트',
+    details: function (ctx) { return (ctx.query.ids || '').split(',').filter(BP.get).slice(0, MAX).map(BP.get); },
     render: function (ctx) {
       var ids = (ctx.query.ids || '').split(',').filter(BP.get).slice(0, MAX);
       var apts = ids.map(BP.get);
@@ -94,8 +95,7 @@
             '<div class="tool-intro-main">' +
               '<h1>우리 아이에게 맞는 학군은 어디일까요?</h1>' +
               '<p>최대 세 단지를 골라 학교까지의 거리와 대표 학원까지 걸리는 시간을 나란히 비교해 보세요.</p>' +
-              '<label class="rb-picker"><span class="sr-only">단지 선택</span><select class="select" data-add><option value="">아파트를 선택하세요</option>' +
-                BP.aptOptions(null, { filter: function (a) { return a.eduScore != null; } }) + '</select></label>' +
+              '<div class="rb-picker">' + BP.aptPicker({ attr: 'data-add', label: '단지 선택', placeholder: '아파트를 검색해서 선택하세요', filter: function (a) { return a.eduScore != null; } }) + '</div>' +
               '<div class="quick-picks"><span>교육 환경 점수가 높은 단지로 시작하기</span><div class="chip-row">' + top.map(function (a) {
                 return '<a class="chip" href="#/school?ids=' + encodeURIComponent(a.id) + '">' + esc(a.name) + ' <b>' + a.eduScore + '</b></a>';
               }).join('') + '</div></div>' +
@@ -107,8 +107,7 @@
       }
       return '<div class="page">' + '<a class="back-link" href="#/school">' + BP.icon('back', 'sm') + '처음으로</a>' +
         '<div class="page-head"><div><h1>학군 비교</h1><p>학교까지의 거리와 대표 학원까지 걸리는 시간을 나란히 놓고 비교해요.</p></div>' +
-        '<label class="rb-picker"><span class="sr-only">단지 추가</span><select class="select" data-add' + (apts.length >= MAX ? ' disabled' : '') + '><option value="">' + (apts.length >= MAX ? '최대 3개까지 비교할 수 있어요' : '단지 추가…') + '</option>' +
-          BP.aptOptions(null, { filter: function (a) { return ids.indexOf(a.id) < 0 && a.eduScore != null; } }) + '</select></label></div>' +
+        '<div class="rb-picker">' + BP.aptPicker({ attr: 'data-add', label: '단지 추가', disabled: apts.length >= MAX, placeholder: apts.length >= MAX ? '최대 3개까지 비교할 수 있어요' : '단지 추가 — 단지명이나 동 이름으로 검색', filter: function (a) { return ids.indexOf(a.id) < 0 && a.eduScore != null; } }) + '</div></div>' +
         '<div class="rb-cards" style="--n:' + apts.length + '">' + apts.map(summaryCard).join('') + '</div>' +
         '<h2 class="section-title">항목별 비교</h2>' + table(apts) +
         '<p class="legend"><i aria-hidden="true"></i>학교는 가장 가까운 단지를, 학원은 단지마다 가장 빨리 갈 수 있는 곳을 파란색으로 표시해요.</p>' +

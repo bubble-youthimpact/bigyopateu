@@ -13,7 +13,8 @@
   /* ---------- data ---------- */
   var byId = {};
   // "서울 동작구 상도동" — 시·도, 시·군·구, 읍·면·동 (older data has only the 동)
-  function prep(a) { a.region = [a.sido, a.sigungu, a.dong].filter(Boolean).join(' '); byId[a.id] = a; }
+  var SIDOS = {};   // 시·도 names used in the data (short form, as in "서울 동작구 상도동")
+  function prep(a) { a.region = [a.sido, a.sigungu, a.dong].filter(Boolean).join(' '); byId[a.id] = a; noteSido(a); }
   DATA.forEach(prep);
   BP.apartments = DATA;
   BP.get = function (id) { return byId[id]; };
@@ -37,11 +38,11 @@
   // area: "" (all) · a 동 name ("상도동", older links) · a region path ("서울", "서울 동작구", "서울 동작구 상도동")
   BP.matchArea = function (a, area) {
     if (!area) return true;
-    if (area.indexOf(' ') < 0 && !BP.SIDO[area]) return a.dong === area;
+    if (area.indexOf(' ') < 0 && !SIDOS[area]) return a.dong === area;
     return a.region === area || a.region.indexOf(area + ' ') === 0;
   };
   BP.inArea = function (area) { return DATA.filter(function (a) { return BP.matchArea(a, area); }); };
-  BP.SIDO = { '서울': '서울특별시', '경기': '경기도', '인천': '인천광역시' };
+  function noteSido(a) { if (a.sido) SIDOS[a.sido] = 1; }
   // 시·도 → 시·군·구 → 동 lists, sorted, with apartment counts
   var regionCache = null;
   BP.regions = function () {
@@ -57,17 +58,18 @@
     return tree;
   };
   BP.dongCount = function () { var n = 0, t = BP.regions(); Object.keys(t).forEach(function (s) { Object.keys(t[s].gu).forEach(function (g) { n += Object.keys(t[s].gu[g].dong).length; }); }); return n; };
-  BP.areaLabel = function (area) { return area ? (area.indexOf(' ') < 0 && !BP.SIDO[area] ? area : area.split(' ').slice(-1)[0]) : '전체'; };
+  BP.areaLabel = function (area) { return area ? (area.indexOf(' ') < 0 && !SIDOS[area] ? area : area.split(' ').slice(-1)[0]) : '전체'; };
   var KO = function (x, y) { return x.localeCompare(y, 'ko'); };
-  var SIDO_ORDER = ['서울', '경기', '인천'];
+  var SIDO_ORDER = ['서울', '경기', '인천', '부산', '대구', '전남광주', '광주', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+  var sidoRank = function (k) { var i = SIDO_ORDER.indexOf(k); return i < 0 ? 99 : i; };
   // Three linked selects (시·도 / 시·군·구 / 동). The current area is kept in data-area on the wrapper.
   BP.regionPicker = function (area, opts) {
     opts = opts || {};
-    var tree = BP.regions(), parts = area && (area.indexOf(' ') >= 0 || BP.SIDO[area]) ? area.split(' ') : [];
+    var tree = BP.regions(), parts = area && (area.indexOf(' ') >= 0 || SIDOS[area]) ? area.split(' ') : [];
     var sido = parts[0] || '', gu = parts.length > 2 ? parts.slice(1, -1).join(' ') : (parts[1] || ''), dong = parts.length > 2 ? parts[parts.length - 1] : '';
     if (parts.length === 2) { gu = parts[1]; dong = ''; }
     if (sido && tree[sido] && gu && !tree[sido].gu[gu]) { gu = parts.slice(1).join(' '); dong = ''; }
-    var sidos = Object.keys(tree).sort(function (x, y) { return SIDO_ORDER.indexOf(x) - SIDO_ORDER.indexOf(y); });
+    var sidos = Object.keys(tree).sort(function (x, y) { return sidoRank(x) - sidoRank(y) || KO(x, y); });
     var gus = sido && tree[sido] ? Object.keys(tree[sido].gu).sort(KO) : [];
     var dongs = sido && gu && tree[sido] && tree[sido].gu[gu] ? Object.keys(tree[sido].gu[gu].dong).sort(KO) : [];
     function opt(v, label, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(label) + '</option>'; }

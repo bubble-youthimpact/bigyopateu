@@ -83,10 +83,12 @@
     '송파동': '송파구', '방이동': '송파구', '석촌동': '송파구', '문정동': '송파구', '마천동': '송파구', '거여동': '송파구'
   };
   ALL.forEach(function (a) { a.sigungu = a.sigungu || GU[a.dong] || ''; a.sido = a.sido || (GU[a.dong] ? '서울' : ''); a.region = [a.sido, a.sigungu, a.dong].filter(Boolean).join(' '); });
+  var SIDOS = {};
+  ALL.forEach(function (a) { if (a.sido) SIDOS[a.sido] = 1; });
   // same rule as BP.matchArea in js/core.js
   function inArea(a, area) {
     if (!area) return true;
-    if (area.indexOf(' ') < 0 && !/^(서울|경기|인천)$/.test(area)) return a.dong === area;
+    if (area.indexOf(' ') < 0 && !SIDOS[area]) return a.dong === area;
     return a.region === area || a.region.indexOf(area + ' ') === 0;
   }
   var map, popup, popupId = null, markers = [], pinById = {}, data = ALL.slice(), compared = [];
@@ -314,7 +316,8 @@
       window.addEventListener('resize', function () { map.autoResize(); });
 
       // Start zoomed out, centred on every apartment (or one area if the page asks for it)
-      var first = focusArea ? ALL.filter(function (a) { return inArea(a, focusArea); }) : ALL;
+      // (no area asked for: start on 서울 and its surroundings, where most apartments are)
+      var first = focusArea ? ALL.filter(function (a) { return inArea(a, focusArea); }) : ALL.filter(function (a) { return a.sido === '서울'; });
       fit(first.length ? first : ALL);
       if (!focusArea && map.getZoom() > 13) map.setZoom(13);
       if (!focusArea && map.getZoom() < 11) map.setZoom(11);
