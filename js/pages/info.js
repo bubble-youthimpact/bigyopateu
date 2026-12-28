@@ -31,12 +31,14 @@
   function write(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   var norm = function (s) { return String(s || '').normalize('NFKC').toLowerCase().replace(/[\s.,·]/g, ''); };
 
+  // Apps: a WebView can't save or show a PDF, so PDFs open from the website in the phone's browser
+  var PDF_BASE = BP.inApp && BP.config.siteUrl ? BP.config.siteUrl.replace(/\/?$/, '/') : '';
   function docs(pages) {
     return [1, 2, 3, 4, 5, 'all'].map(function (id, i) {
       var full = id === 'all', start = full ? 0 : i * PER;
       var title = full ? '생활 속 부동산 통합본' : pages[start].title;
       return { id: String(id), title: title, start: start, length: full ? pages.length : PER, label: full ? '통합본' : id + '강',
-        cover: LIB + 'covers/' + (i + 1) + '.webp', pdf: LIB + 'pdf/' + id + '.pdf',
+        cover: LIB + 'covers/' + (i + 1) + '.webp', pdf: PDF_BASE + LIB + 'pdf/' + id + '.pdf',
         name: full ? '생활_속_부동산_1-5강_통합본.pdf' : '제' + id + '강_' + title.replace(/ /g, '_') + '.pdf' };
     });
   }
