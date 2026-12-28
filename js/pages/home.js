@@ -48,6 +48,8 @@
   BP.page('home', {
     title: '비교파트 · 실거주 데이터로 비교하는 아파트',
     render: function () {
+      // coming to home from another page: start again with no filters (a re-render of home itself keeps them)
+      if (!document.querySelector('#view .home')) state = { amenities: [], area: '' };
       var menu = [
         { href: '#/about', icon: 'info', label: '비교파트 소개' },
         { href: '#/apartments', icon: 'building', label: '모든 아파트 보기' }
@@ -57,7 +59,7 @@
       return '<div class="home">' +
         '<aside class="home-side" aria-label="메뉴와 필터">' +
           '<a class="brand side-brand" href="#/" aria-label="비교파트 홈">' + BP.logo + '<span>BigyoPateu</span></a>' +
-          '<h1>살아본 사람의 데이터로 고르는 아파트</h1><p class="lede">서울·경기·인천 ' + BP.n(BP.dongCount()) + '개 동, ' + BP.n(BP.apartments.length) + '개 단지를 지도에서 바로 비교해 보세요.</p>' +
+          '<h1>살아본 사람의 데이터로 고르는 아파트</h1><p class="lede">전국 ' + BP.n(BP.dongCount()) + '개 동, ' + BP.n(BP.apartments.length) + '개 단지를 지도에서 바로 비교해 보세요.</p>' +
           '<ul class="menu-list">' + menu.map(function (m) {
             return '<li><a href="' + m.href + '"><span class="icon-tile">' + BP.icon(m.icon, 'sm') + '</span>' + m.label + '</a></li>';
           }).join('') + '</ul>' +

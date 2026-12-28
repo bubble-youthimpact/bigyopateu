@@ -54,7 +54,7 @@
       var q = ctx.query;
       var amen = (q.amenities || '').split(',').filter(Boolean);
       return '<div class="page">' +
-        '<div class="page-head"><div><h1>모든 아파트</h1><p>서울·경기·인천 ' + BP.n(BP.dongCount()) + '개 동, ' + BP.n(BP.apartments.length) + '개 단지를 실거주 데이터로 살펴보세요.</p></div></div>' +
+        '<div class="page-head"><div><h1>모든 아파트</h1><p>전국 ' + BP.n(BP.dongCount()) + '개 동, ' + BP.n(BP.apartments.length) + '개 단지를 실거주 데이터로 살펴보세요.</p></div></div>' +
         (BP.inApp ? '<nav class="app-tools" aria-label="분석 도구">' + BP.TOOLS.map(function (t) {
           return '<a href="#/' + t.route + '">' + BP.icon(t.icon, 'sm') + t.title + '</a>';
         }).join('') + '</nav>' : '') +
