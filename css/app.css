@@ -298,9 +298,9 @@ body[data-page="home"] .topline { display: none; }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- Home ---------- */
-.home { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: 100vh; height: 100dvh; }
+.home { display: grid; grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; height: 100dvh; }
 .home > * { min-width: 0; }
-.home-side { padding: calc(var(--safe-t) + 24px) 18px 32px max(18px, env(safe-area-inset-left, 0px)); overflow-y: auto; background: var(--navy); color: var(--on-navy); }
+.home-side { position: relative; padding: calc(var(--safe-t) + 24px) 18px 32px max(18px, env(safe-area-inset-left, 0px)); overflow-y: auto; background: var(--navy); color: var(--on-navy); }
 .home-side h1 { margin: 0 10px 6px; font-size: 1.6rem; line-height: 1.25; letter-spacing: -0.045em; font-weight: 820; }
 .home-side .lede { margin: 0 10px 22px; color: var(--on-navy-2); font-size: .9rem; }
 .home-side h2 { margin: 26px 10px 12px; font-size: .86rem; color: var(--on-navy-2); font-weight: 700; }
