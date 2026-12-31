@@ -51,6 +51,7 @@
 
   BP.page('reports', {
     title: '아파트 추천 보고서 | 비교파트',
+    noData: true,     // doesn't use the apartment list
     render: function () { return '<div class="page rpt"><p class="rpt-loading">보고서를 불러오는 중…</p></div>'; },
     mount: function (root, ctx) {
       data().then(function () { build(root.querySelector('.rpt'), ctx); })

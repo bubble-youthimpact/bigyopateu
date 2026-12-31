@@ -1481,3 +1481,9 @@ body:has(.lib-chooser[open]) { overflow: hidden; }
   .rpt-controls .select, .rpt-controls [data-cat] { width: 100%; }
   .rpt-controls .search-box { grid-column: 1 / -1; order: -1; }
 }
+
+/* waiting for the apartment list */
+.data-loading { min-height: 55vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+.data-loading .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--sky); border-top-color: var(--blue); animation: bp-spin .8s linear infinite; }
+@keyframes bp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .data-loading .spinner { animation-duration: 2.4s; } }

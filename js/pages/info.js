@@ -56,6 +56,7 @@
 
   BP.page('info', {
     title: '부동산 정보실 | 비교파트',
+    noData: true,     // doesn't use the apartment list
     render: function () {
       return '<div class="page lib"><p class="lib-loading">자료를 불러오는 중…</p></div>';
     },

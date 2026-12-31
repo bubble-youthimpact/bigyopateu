@@ -7,6 +7,8 @@
   var BP = (window.BP = window.BP || {});
   var CONFIG = (BP.config = window.BIGYO_CONFIG || {});
   var DATA = (window.BIGYO_DATA && window.BIGYO_DATA.apartments) || [];
+  // The apartment list (js/data/apartments.js, ~1 MB) is loaded only when a page needs it — see BP.loadData.
+  BP.dataReady = DATA.length > 0;
 
   BP.inApp = /BigyoPateuApp/i.test(navigator.userAgent);
 
@@ -18,8 +20,7 @@
   DATA.forEach(prep);
   BP.apartments = DATA;
   BP.get = function (id) { return byId[id]; };
-  // Apps: swap in newer data downloaded from the website (see js/live-data.js)
-  BP.replaceData = function (d) {
+  function useData(d) {
     window.BIGYO_DATA = d;
     DATA.length = 0;
     Array.prototype.push.apply(DATA, d.apartments);
@@ -27,8 +28,31 @@
     DATA.forEach(prep);
     detailTried = {};
     Object.keys(window.BIGYO_DETAIL || {}).forEach(mergeDetail);
-    var page = BP.parseHash ? BP.parseHash().name : '';
-    if (BP.render && (page === 'home' || page === 'apartments' || page === 'saved')) BP.render();
+    BP.dataReady = true;
+  }
+  // Apps: swap in newer data downloaded from the website (see js/live-data.js)
+  BP.replaceData = function (d) {
+    useData(d);
+    var page = BP.parseHash ? BP.pages[BP.parseHash().name] : null;
+    if (BP.render && page && !page.noData) BP.render();
+  };
+  // Load the apartment list once, then call done(ok). Pages that need it wait for it (see BP.render).
+  var dataWait = null;
+  BP.loadData = function (done) {
+    if (BP.dataReady) { done(true); return; }
+    if (dataWait) { dataWait.push(done); return; }
+    dataWait = [done];
+    var s = document.createElement('script');
+    s.src = 'js/data/apartments.js';
+    s.onload = function () {
+      var d = window.BIGYO_DATA, ok = !!(d && d.apartments);
+      if (ok) useData(window.BP_LIVE ? BP_LIVE.pick(d) : d);
+      var cbs = dataWait; dataWait = null;
+      cbs.forEach(function (f) { f(ok); });
+      if (ok && window.BP_LIVE) BP_LIVE.refresh();
+    };
+    s.onerror = function () { var cbs = dataWait; dataWait = null; s.remove(); cbs.forEach(function (f) { f(false); }); };
+    document.head.appendChild(s);
   };
   BP.areas = function () {
     var seen = {}, out = [];
@@ -245,7 +269,7 @@
   /* ---------- compare tray ---------- */
   var MAX_COMPARE = 4;
   BP.compare = {
-    list: function () { return BP.store.get('compare', []).filter(function (id) { return byId[id]; }); },
+    list: function () { return BP.store.get('compare', []).filter(function (id) { return !BP.dataReady || byId[id]; }); },
     has: function (id) { return BP.compare.list().indexOf(id) >= 0; },
     toggle: function (id) {
       var list = BP.compare.list(), i = list.indexOf(id);
@@ -261,7 +285,7 @@
   };
   /* ---------- 관심 단지 (saved on this device) ---------- */
   BP.saved = {
-    list: function () { return BP.store.get('saved', []).filter(function (id) { return byId[id]; }); },
+    list: function () { return BP.store.get('saved', []).filter(function (id) { return !BP.dataReady || byId[id]; }); },
     has: function (id) { return BP.saved.list().indexOf(id) >= 0; },
     toggle: function (id) {
       var list = BP.saved.list(), i = list.indexOf(id);
@@ -588,6 +612,17 @@
     var page = BP.pages[r.name] || BP.pages.notfound;
     var view = document.getElementById('view');
     var ctx = { params: r.params, query: r.query };
+    // most pages list apartments: load the list first (the page frame and menu are already on screen)
+    if (!BP.dataReady && !page.noData) {
+      var want = BP.route();
+      if (!view.querySelector('.data-loading')) view.innerHTML = '<div class="page data-loading" role="status"><span class="spinner" aria-hidden="true"></span><p class="muted">아파트 정보를 불러오는 중…</p></div>';
+      BP.loadData(function (ok) {
+        if (BP.route() !== want) return;
+        if (ok) BP.render();
+        else view.innerHTML = '<div class="page data-loading" role="alert"><p class="muted">아파트 정보를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p></div>';
+      });
+      return;
+    }
     // pages that show details (schools, shops …) of apartments from the larger data set load them first
     if (page.details) {
       var need = page.details(ctx).filter(Boolean), key = BP.route();

@@ -48,8 +48,9 @@
 <body>
 <div id="map"><div class="notice" id="map-loading"><div><b>지도를 불러오는 중…</b>잠시만 기다려 주세요.</div></div></div>
 <script src="js/config.js"></script>
-<script src="js/data/apartments.js"></script>
-<script>/* app: use the newer data the main screen downloaded, if any */try{var pd=window.parent!==window&&window.parent.BIGYO_DATA;if(pd&&pd.generatedAt>((window.BIGYO_DATA||{}).generatedAt||''))window.BIGYO_DATA=pd;}catch(e){}</script>
+<script>/* inside the site: use the apartment data the page already has (no second download); on its own: load it */
+try{var pd=window.parent!==window&&window.parent.BIGYO_DATA;if(pd&&pd.apartments)window.BIGYO_DATA=pd;}catch(e){}
+if(!window.BIGYO_DATA)document.write('<script src="js/data/apartments.js"><\/script>');</script>
 <script>
   // Naver's loader must be a normal <script> tag written while the page is parsing;
   // adding it later makes the map silently never start.
@@ -304,7 +305,7 @@
     try {
       var loading = document.getElementById('map-loading');
       if (loading) loading.remove();
-      PIN_ZOOM = findPinZoom(ALL);
+      PIN_ZOOM = (window.BIGYO_DATA && window.BIGYO_DATA.pinZoom) || findPinZoom(ALL);   // worked out when the data is built
       map = new naver.maps.Map('map', {
         center: new naver.maps.LatLng(37.5000, 126.9479), zoom: 15,
         zoomControl: false, scaleControl: false, mapDataControl: false
