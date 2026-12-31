@@ -1,5 +1,6 @@
 /* 아파트 추천 보고서 — 10 example households, three apartments each, in Korean and English.
- * Files live in report-files/: data.js (report list + link areas on each page), art/<id>.svg (covers),
+ * Files live in report-files/: data.js (150 reports + link areas on each page), art/<id>.svg (covers of the first 10;
+ * the other 140 have a plain navy cover with art/skyline.webp),
  * pages/<ko|en>/<id>-<1..6>.webp (page images) and pdf/<ko|en>/<id>.pdf.
  * data.js is loaded the first time this page opens.
  * Deep link: /reports?r=singil&lang=en&p=3
@@ -10,12 +11,13 @@
   var DIR = 'report-files/';
   var PAGES = 6;
   var PARTS = ['추천 요약', '사연과 기준', '단지 비교', '추천 이유', '예산 확인', '현장 확인'];
-  var REGION = { Seoul: '서울', Gyeonggi: '경기', Incheon: '인천' };
-  // extra search words per report (same order as data.js)
+  var SIDO_ORDER = ['서울', '경기', '인천', '부산', '대구', '광주', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+  var PAGE_SIZE = 12;
+  // extra search words for the first 10 reports (same order as data.js)
   var KEYS = ['commute subway train newlyweds 신혼 교통 출근 역세권', 'elementary middle school walk children 학교 등교 초등 통학 아이', 'studio editing single remote hybrid work 재택 작업실 1인', 'commute college daughter subway university 대학생 자녀 부모', 'basketball tutoring middle school schoolchildren park 중학교 농구 공원', 'hybrid remote office work gangnam commute 역세권 출근 재택', 'late parking cars garage lake 주차 자녀 자동차', 'pet senior vet dog walking stroller 동물병원 산책 반려견', 'hospital nursing commute childcare daycare shift 아주대병원 육아 어린이집 교대근무', 'retirement walk park line nine senior 산책 은퇴 부부'];
   // Apps: a WebView can't save or show a PDF, so PDFs open from the website in the phone's browser
   var PDF_BASE = BP.inApp && BP.config.siteUrl ? BP.config.siteUrl.replace(/\/?$/, '/') : '';
-  var filter = { type: 'all', region: '', q: '' };   // kept while moving between pages
+  var filter = { type: 'all', region: '', cat: '', q: '', page: 0 };   // kept while moving between pages
 
   var ICONS = {
     download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
@@ -61,20 +63,26 @@
     var reports = window.BP_REPORTS;
     var counts = { all: reports.length, jeonse: reports.filter(function (r) { return r.lease; }).length };
     counts.sale = counts.all - counts.jeonse;
+    var regions = [], cats = [];
+    reports.forEach(function (r) { if (regions.indexOf(r.region) < 0) regions.push(r.region); if (r.cat && cats.indexOf(r.cat) < 0) cats.push(r.cat); });
+    regions.sort(function (x, y) { return (SIDO_ORDER.indexOf(x) + 100) % 100 - (SIDO_ORDER.indexOf(y) + 100) % 100; });
+    cats.sort(function (x, y) { return x.localeCompare(y, 'ko'); });
     el.innerHTML =
-      '<div class="page-head"><div><h1>아파트 추천 보고서</h1><p>출퇴근과 통학, 예산에 맞춰 아파트 세 곳을 비교해 보세요. 각 보고서는 한국어와 영어로 볼 수 있어요.</p></div></div>' +
+      '<div class="page-head"><div><h1>아파트 추천 보고서</h1><p>전국 ' + reports.length + '가구의 출퇴근과 통학, 예산에 맞춰 아파트 세 곳을 비교했어요. 모든 보고서는 한국어와 영어로 볼 수 있어요.</p></div></div>' +
       '<div class="rpt-toolbar">' +
         '<div class="chip-row rpt-types" role="group" aria-label="거래 유형">' +
           [['all', '전체'], ['jeonse', '전세'], ['sale', '매매']].map(function (t) { return '<button type="button" class="chip" data-type="' + t[0] + '">' + t[1] + ' <small>' + counts[t[0]] + '</small></button>'; }).join('') +
         '</div>' +
         '<div class="rpt-controls">' +
           '<label><span class="sr-only">지역</span><select class="select" data-region><option value="">모든 지역</option>' +
-            Object.keys(REGION).map(function (k) { return '<option value="' + k + '">' + REGION[k] + '</option>'; }).join('') + '</select></label>' +
+            regions.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + '</option>'; }).join('') + '</select></label>' +
+          '<label><span class="sr-only">생활 상황</span><select class="select" data-cat><option value="">모든 생활 상황</option>' +
+            cats.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + '</option>'; }).join('') + '</select></label>' +
           '<label class="search-box">' + BP.icon('search') + '<span class="sr-only">보고서 검색</span><input class="input" type="search" data-q placeholder="동네, 단지, 관심사로 검색" maxlength="100" autocomplete="off"></label>' +
         '</div>' +
       '</div>' +
       '<p class="sr-only" aria-live="polite" data-summary></p>' +
-      '<section class="rpt-cards" data-list aria-label="보고서"></section>' +
+      '<section class="rpt-cards" data-list aria-label="보고서"></section>' + BP.pagerHtml() +
       '<div class="panel empty" data-none hidden><strong>조건에 맞는 보고서가 없어요</strong>다른 지역이나 단지명, 관심사로 검색해 보세요.<br><button type="button" class="btn btn-ghost" data-reset style="margin-top:14px">필터 초기화</button></div>' +
       '<aside class="rpt-notes">' +
         '<div><h2>예산은 어떻게 보나요?</h2><p>전세는 희망 보증금 상한, 매매는 희망 매매가 상한을 표시했습니다. 취득세, 중개보수, 수리비 등은 별도로 확인해 주세요.</p></div>' +
@@ -83,25 +91,35 @@
       readerHtml();
 
     var list = el.querySelector('[data-list]'), dlg = el.querySelector('.rpt-reader');
-    var regionSel = el.querySelector('[data-region]'), qInput = el.querySelector('[data-q]');
-    regionSel.value = filter.region; qInput.value = filter.q;
+    var regionSel = el.querySelector('[data-region]'), catSel = el.querySelector('[data-cat]'), qInput = el.querySelector('[data-q]');
+    regionSel.value = filter.region; catSel.value = filter.cat; qInput.value = filter.q;
 
-    function draw() {
-      var words = norm(filter.q).trim().split(/\s+/).filter(Boolean), html = '', n = 0;
+    function draw(keepPage) {
+      if (!keepPage) filter.page = 0;
+      var words = norm(filter.q).trim().split(/\s+/).filter(Boolean), html = '', n = 0, hits = [];
       el.querySelectorAll('[data-type]').forEach(function (b) { var on = b.getAttribute('data-type') === filter.type; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('is-on', on); });
       reports.forEach(function (r, i) {
         if (filter.region && filter.region !== r.region) return;
         if (filter.type !== 'all' && r.lease !== (filter.type === 'jeonse')) return;
-        var hay = norm(r.ko.concat(r.en, [r.id, KEYS[i] || '', r.lease ? 'jeonse deposit 전세' : 'purchase buy sale 매매']).join(' '));
+        if (filter.cat && filter.cat !== r.cat) return;
+        var hay = norm(r.ko.concat(r.en, [r.id, r.region, r.cat || '', r.cat ? '' : KEYS[i] || '', r.lease ? 'jeonse deposit 전세' : 'purchase buy sale 매매']).join(' '));
         if (!words.every(function (w) { return hay.indexOf(w) >= 0 || hay.replace(/\s+/g, '').indexOf(w) >= 0; })) return;
+        hits.push(r);
+      });
+      var count = Math.ceil(hits.length / PAGE_SIZE);
+      filter.page = Math.min(filter.page, Math.max(0, count - 1));
+      BP.drawPager(el, filter.page, count);
+      hits.slice(filter.page * PAGE_SIZE, (filter.page + 1) * PAGE_SIZE).forEach(function (r) {
         var k = r.ko;
         html += '<article class="rpt-card' + (r.lease ? '' : ' is-sale') + '">' +
-          '<div class="rpt-art"><img src="' + DIR + 'art/' + r.id + '.svg" alt="" width="760" height="330"' + (n > 2 ? ' loading="lazy"' : '') + '></div>' +
+          (r.cat
+            ? '<div class="rpt-art rpt-art-plain" aria-hidden="true"><span>' + esc(r.cat) + '</span><b lang="en">' + esc(r.en[2]) + '</b></div>'
+            : '<div class="rpt-art"><img src="' + DIR + 'art/' + r.id + '.svg" alt="" width="760" height="330"' + (n > 2 ? ' loading="lazy"' : '') + '></div>') +
           '<div class="rpt-body">' +
             '<div class="rpt-where"><span class="rpt-flag">' + (r.lease ? '전세' : '매매') + '</span>' + esc(k[1]) + '</div>' +
             '<h2><a class="rpt-read" href="' + link(r, 'ko', 1) + '" data-open="' + r.id + '" data-lang="ko">' + esc(k[2]) + '</a></h2>' +
             '<p class="rpt-who">' + esc(k[5]) + '</p>' +
-            '<div class="rpt-spec"><b>' + esc(k[4]) + '</b><span>' + esc(k[3]) + '</span></div>' +
+            '<div class="rpt-spec"><b>' + esc(k[4]) + '</b><span>' + esc(r.cat ? '먼저 볼 곳 · ' + k[6] : k[3]) + '</span></div>' +
             '<div class="rpt-foot">' + ['ko', 'en'].map(function (l) {
               var name = l === 'ko' ? '한국어' : 'English';
               return '<div class="rpt-edition"><a href="' + link(r, l, 1) + '" data-open="' + r.id + '" data-lang="' + l + '"' + (l === 'en' ? ' lang="en"' : '') + ' aria-label="' + name + ' 보고서 보기 · ' + esc(k[2]) + '">' + ico('book') + name + '</a>' +
@@ -112,7 +130,12 @@
       });
       list.innerHTML = html;
       el.querySelector('[data-none]').hidden = n > 0;
-      el.querySelector('[data-summary]').textContent = '보고서 ' + n + '편';
+      el.querySelector('[data-summary]').textContent = '보고서 ' + hits.length + '편' + (count > 1 ? ', ' + (filter.page + 1) + ' / ' + count + '쪽' : '');
+    }
+    function toPage(k) {
+      filter.page = Math.max(0, k); draw(true);
+      var top = el.querySelector('.rpt-toolbar').getBoundingClientRect().top + window.scrollY - 80;
+      if (window.scrollY > top) window.scrollTo(0, top);
     }
     function link(r, l, p) { return '#/reports?r=' + r.id + (l === 'en' ? '&lang=en' : '') + (p > 1 ? '&p=' + p : ''); }
 
@@ -168,7 +191,11 @@
     el.addEventListener('click', function (e) {
       var t = e.target.closest('[data-type]');
       if (t) { filter.type = t.getAttribute('data-type'); draw(); return; }
-      if (e.target.closest('[data-reset]')) { filter = { type: 'all', region: '', q: '' }; regionSel.value = ''; qInput.value = ''; draw(); return; }
+      if (e.target.closest('[data-reset]')) { filter = { type: 'all', region: '', cat: '', q: '', page: 0 }; regionSel.value = ''; catSel.value = ''; qInput.value = ''; draw(); return; }
+      var pg = e.target.closest('[data-pager]');
+      if (pg) { toPage(filter.page + (pg.getAttribute('data-pager') === 'next' ? 1 : -1)); return; }
+      var pn = e.target.closest('[data-pager-n]');
+      if (pn) { toPage(+pn.getAttribute('data-pager-n')); return; }
       var o = e.target.closest('[data-open]');
       if (o && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
         e.preventDefault(); e.stopPropagation(); lastFocus = o;
@@ -176,6 +203,8 @@
       }
     });
     regionSel.addEventListener('change', function () { filter.region = regionSel.value; draw(); });
+    catSel.addEventListener('change', function () { filter.cat = catSel.value; draw(); });
+    el.addEventListener('change', function (e) { if (e.target.matches('[data-pager-select]')) toPage(+e.target.value); });
     qInput.addEventListener('input', function () { filter.q = qInput.value; draw(); });
 
     dlg.addEventListener('click', function (e) {
@@ -212,7 +241,7 @@
       (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { BP.toast('링크를 복사했어요'); }, function () { window.prompt('링크 복사', u); });
     }
 
-    draw();
+    draw(true);
     var q = ctx.query || {}, first = q.r && reports.filter(function (r) { return r.id === q.r; })[0];
     if (first) open(first, q.lang, parseInt(q.p, 10) || 1);
   }

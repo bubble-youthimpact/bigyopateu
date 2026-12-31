@@ -1199,7 +1199,7 @@ body:has(.lib-reader[open]) { overflow: hidden; }
   .lib-intro { display: block; position: relative; }
   .lib-intro h1 { font-size: 1.9rem; }
   .lib-intro p { margin-top: 11px; line-height: 1.55; }
-  .lib-all { position: absolute; top: 2px; right: 0; font-size: .825rem; gap: 5px; margin: 0; padding: 0 11px; min-height: 37px; border-radius: 8px; }
+  .lib-intro .lib-all { position: absolute; top: 2px; right: 0; font-size: .825rem; gap: 5px; margin: 0; padding: 0 11px; min-height: 37px; border-radius: 8px; }
   .lib-all .lib-ico { width: 16px; height: 16px; }
   .lib-toolbar { flex-direction: column-reverse; align-items: stretch; gap: 12px; margin-top: 20px; }
   .lib-tools { width: 100%; padding-bottom: 0; gap: 10px; }
@@ -1244,7 +1244,7 @@ body:has(.lib-reader[open]) { overflow: hidden; }
 }
 @media (max-width: 375px) {
   .lib-intro h1 { font-size: 1.5rem; }
-  .lib-all { font-size: .78rem; min-height: 32px; top: 0; padding: 0 9px; }
+  .lib-intro .lib-all { font-size: .78rem; min-height: 32px; top: 0; padding: 0 9px; }
   .lib-reader-foot { padding-inline: 4px; }
   .lib-page-select { min-width: 58px; }
   .lib-view-tools .lib-icon-btn { width: 31px; }
@@ -1312,7 +1312,8 @@ body:has(.lib-reader[open]) { overflow: hidden; }
 .rpt-who { margin: 0 0 12px; color: var(--muted); font-size: .88rem; line-height: 1.45; }
 .rpt-spec { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; color: var(--ink-2); font-size: .95rem; }
 .rpt-spec b { color: var(--ink); }
-.rpt-spec span { display: inline-flex; align-items: center; gap: 12px; }
+.rpt-spec span { display: inline-flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpt-spec b { flex: none; }
 .rpt-spec span::before { content: ""; width: 1px; height: 13px; background: var(--line); }
 .rpt-foot { position: relative; z-index: 2; margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; min-height: 58px; border-top: 1px solid var(--line-soft); }
 .rpt-edition { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
@@ -1404,3 +1405,79 @@ body:has(.rpt-reader[open]) { overflow: hidden; }
   .rpt-reader .rpt-pdf { width: 40px; padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .rpt-card, .rpt-art img { transition: none; } }
+
+/* ---------- 부동산 정보실: 100강 · 한국어/English · 단원 · 활동지 ---------- */
+.lib-head { align-items: flex-end; }
+.lib-head .lib-all { margin-top: 0; }
+.lib-units { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding-top: 20px; }
+.lib-units .select { min-width: 300px; max-width: 100%; }
+.lib-sheets { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: .92rem; font-weight: 600; }
+.lib-sheets span { margin-right: 6px; }
+.lib-sheets a { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px; background: var(--white); border: 1px solid var(--line); color: var(--blue); font-weight: 700; }
+.lib-sheets a:hover { background: var(--sky); border-color: var(--sky-line); }
+.lib-sheets .lib-ico { width: 16px; height: 16px; }
+.lib-unit { margin: 0 0 6px; color: var(--blue); font-size: .82rem; font-weight: 700; }
+.lib-question { margin: 7px 0 0; color: var(--ink-2); font-size: .9rem; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lib-actions button::after { display: none; }
+.lib-actions > * + * { border-left: 1px solid #e7ebf2; }
+.lib-actions .lib-choose { flex: 0 0 58px; color: #1c61e7; }
+.is-list .lib-actions > * + * { border-left: 0; }
+.is-list .lib-actions .lib-choose { flex: 0 0 44px; padding: 0; }
+.is-list .lib-question { -webkit-line-clamp: 1; }
+.is-list .lib-unit { margin-bottom: 3px; }
+.lib-langs { display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: #f1f4f9; flex: none; }
+.lib-langs button { height: 30px; min-width: 46px; padding: 0 11px; border-radius: 7px; color: #4d5c72; font-size: .875rem; font-weight: 600; }
+.lib-langs button[aria-pressed="true"] { background: #fff; color: var(--blue); font-weight: 700; box-shadow: 0 1px 4px rgba(19, 45, 85, .14); }
+.lib-chooser { width: min(420px, 92vw); border: 0; border-radius: 16px; padding: 26px 24px 22px; box-shadow: 0 12px 60px #08172f40; color: var(--lib-ink); }
+.lib-chooser::backdrop { background: rgba(9, 23, 51, .55); }
+.lib-chooser h2 { margin: 0 36px 6px 0; font-size: 1.12rem; line-height: 1.4; letter-spacing: -.03em; }
+.lib-chooser p { margin: 0 0 18px; color: var(--muted); font-size: .92rem; }
+.lib-chooser-x { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; }
+.lib-chooser-langs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lib-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; border-radius: 10px; border: 1px solid #cfdaf0; color: var(--blue); font-weight: 700; font-size: .96rem; background: #fff; }
+.lib-secondary:hover { background: var(--sky); }
+.lib-secondary .lib-ico { width: 18px; height: 18px; }
+body:has(.lib-chooser[open]) { overflow: hidden; }
+@media (max-width: 720px) {
+  .lib-head { flex-direction: column; align-items: stretch; }
+  .lib-head .lib-all { align-self: flex-start; }
+  .lib-units { flex-direction: column; align-items: stretch; }
+  .lib-units .select { min-width: 0; width: 100%; }
+  .lib-reader-head .lib-langs button { min-width: 0; padding: 0 9px; }
+}
+
+/* ---------- page numbers (shared) ---------- */
+.pager { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 34px 0 8px; }
+.pager button { font: inherit; cursor: pointer; }
+.pager-step { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--white); color: var(--ink-2); font-size: .92rem; font-weight: 600; }
+.pager-step .icon { width: 16px; height: 16px; }
+.pager-step:not(:disabled):hover { border-color: var(--sky-line); color: var(--blue); }
+.pager-step:disabled { opacity: .4; cursor: default; }
+.pager-nums { display: flex; align-items: center; gap: 4px; }
+.pager-nums button { min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--ink-2); font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pager-nums button:hover { background: var(--sky); color: var(--blue); }
+.pager-nums button[aria-current="page"] { background: var(--navy); border-color: var(--navy); color: var(--white); }
+.pager-gap { color: var(--muted); padding: 0 2px; }
+.pager-select { display: none; }
+@media (max-width: 560px) {
+  .pager-nums { display: none; }
+  .pager-select { display: block; }
+  .pager-select .select { height: 40px; min-width: 96px; }
+  .pager-step span { display: none; }
+  .pager-step { width: 44px; padding: 0; justify-content: center; }
+}
+
+/* 아파트 추천 보고서: plain cover for the nationwide reports, two filters */
+.rpt-art-plain { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 22px; background: #0f1f44 url(../report-files/art/skyline.webp) right bottom / auto 88% no-repeat; color: #fff; }
+.rpt-art-plain span { align-self: flex-start; font-size: .78rem; font-weight: 700; color: #a9c6ff; background: rgba(255, 255, 255, .08); border-radius: 6px; padding: 3px 8px; }
+.rpt-art-plain b { max-width: 62%; font-size: 1.02rem; line-height: 1.35; letter-spacing: -.03em; font-weight: 700; word-break: keep-all; }
+.rpt-who { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rpt-controls .select { min-width: 0; width: 128px; }
+.rpt-controls [data-cat] { width: 150px; }
+.rpt-controls .search-box { width: 250px; }
+@media (max-width: 1000px) { .rpt-controls { flex-wrap: wrap; } .rpt-controls .search-box { width: 100%; } }
+@media (max-width: 760px) {
+  .rpt-controls { display: grid; grid-template-columns: 1fr 1fr; }
+  .rpt-controls .select, .rpt-controls [data-cat] { width: 100%; }
+  .rpt-controls .search-box { grid-column: 1 / -1; order: -1; }
+}

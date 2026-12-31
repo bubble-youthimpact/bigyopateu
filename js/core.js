@@ -206,6 +206,8 @@
     home: 'M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     chevron: 'M6 9l6 6 6-6',
+    chevronLeft: 'm15 18-6-6 6-6',
+    chevronRight: 'm9 18 6-6-6-6',
     car: 'M19 17h2v-5l-2.5-5.5A2 2 0 0 0 16.7 5H7.3a2 2 0 0 0-1.8 1.5L3 12v5h2M3 12h18M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
     tree: 'M12 22v-6M8 16h8l-4-6 3 0-3-6-3 6 3 0z',
     store: 'M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',
@@ -363,6 +365,35 @@
         return '<option value="' + esc(a.id) + '"' + (a.id === selected ? ' selected' : '') + '>' + esc(a.name) + '</option>';
       }).join('') + '</optgroup>';
     }).join('');
+  };
+
+  /* ---------- page numbers for long lists (부동산 정보실, 아파트 추천 보고서) ----------
+   * BP.pagerHtml() once in the page, then BP.drawPager(root, page, count) after each render.
+   * Buttons: [data-pager="prev|next"], [data-pager-n="<index>"]; on phones a <select data-pager-select>. */
+  BP.pagerHtml = function () {
+    return '<nav class="pager" data-pager-box aria-label="목록 페이지" hidden>' +
+      '<button type="button" class="pager-step" data-pager="prev" aria-label="이전 목록">' + BP.icon('chevronLeft') + '<span>이전</span></button>' +
+      '<div class="pager-nums" data-pager-nums></div>' +
+      '<label class="pager-select"><span class="sr-only">목록 페이지 선택</span><select class="select" data-pager-select></select></label>' +
+      '<button type="button" class="pager-step" data-pager="next" aria-label="다음 목록"><span>다음</span>' + BP.icon('chevronRight') + '</button></nav>';
+  };
+  BP.drawPager = function (root, page, count) {
+    var box = root.querySelector('[data-pager-box]');
+    if (!box) return;
+    box.hidden = count < 2;
+    if (count < 2) return;
+    var want = [0, count - 1, page - 1, page, page + 1].filter(function (n, i, a) { return n >= 0 && n < count && a.indexOf(n) === i; }).sort(function (x, y) { return x - y; });
+    var html = '', last = -1;
+    want.forEach(function (n) {
+      if (n - last > 1) html += '<span class="pager-gap" aria-hidden="true">…</span>';
+      html += '<button type="button" data-pager-n="' + n + '"' + (n === page ? ' aria-current="page"' : '') + ' aria-label="' + (n + 1) + '쪽">' + (n + 1) + '</button>';
+      last = n;
+    });
+    box.querySelector('[data-pager-nums]').innerHTML = html;
+    var sel = box.querySelector('[data-pager-select]');
+    sel.innerHTML = Array.from({ length: count }, function (_, k) { return '<option value="' + k + '"' + (k === page ? ' selected' : '') + '>' + (k + 1) + ' / ' + count + '</option>'; }).join('');
+    box.querySelector('[data-pager="prev"]').disabled = page === 0;
+    box.querySelector('[data-pager="next"]').disabled = page >= count - 1;
   };
 
   /* ---------- apartment picker (search box, for long lists) ----------
