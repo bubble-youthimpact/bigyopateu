@@ -1487,3 +1487,17 @@ body:has(.lib-chooser[open]) { overflow: hidden; }
 .data-loading .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--sky); border-top-color: var(--blue); animation: bp-spin .8s linear infinite; }
 @keyframes bp-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .data-loading .spinner { animation-duration: 2.4s; } }
+
+/* 아파트 추천 보고서: thumbnail of the report's first page (the 140 nationwide reports) */
+.rpt-art-doc { position: relative; overflow: hidden; background: linear-gradient(160deg, var(--rpt-a, #e8f0ff), var(--rpt-b, #cfdcf6)); }
+.rpt-art-doc img { position: absolute; left: 50%; top: 16%; width: 56%; height: auto; transform: translateX(-50%); border-radius: 4px 4px 0 0; box-shadow: 0 6px 22px rgba(15, 31, 68, .22), 0 0 0 1px rgba(15, 31, 68, .06); object-fit: initial; }
+.rpt-card:hover .rpt-art-doc img { transform: translateX(-50%) translateY(-4px); transition: transform .3s; }
+.rpt-art-cat { position: absolute; z-index: 1; top: 12px; left: 12px; font-size: .78rem; font-weight: 700; color: var(--rpt-ink, #1c56be); background: rgba(255, 255, 255, .92); border-radius: 6px; padding: 3px 8px; }
+.rpt-art-doc[data-cat="일·공부"] { --rpt-a: #e6efff; --rpt-b: #c9daff; --rpt-ink: #1c56be; }
+.rpt-art-doc[data-cat="출퇴근·교통"] { --rpt-a: #e3f6f3; --rpt-b: #bfe8df; --rpt-ink: #07735c; }
+.rpt-art-doc[data-cat="취미·여가"] { --rpt-a: #fff1e3; --rpt-b: #ffd9b3; --rpt-ink: #ad4b11; }
+.rpt-art-doc[data-cat="이사·살림"] { --rpt-a: #f1ecff; --rpt-b: #dccfff; --rpt-ink: #703ebc; }
+.rpt-art-doc[data-cat="육아·교육"] { --rpt-a: #fff6d9; --rpt-b: #ffe6a3; --rpt-ink: #8a5a00; }
+.rpt-art-doc[data-cat="가족"] { --rpt-a: #ffecef; --rpt-b: #ffcfd8; --rpt-ink: #b4234a; }
+.rpt-art-doc[data-cat="반려동물"] { --rpt-a: #e5f5fa; --rpt-b: #bfe6f2; --rpt-ink: #006f7b; }
+@media (prefers-reduced-motion: reduce) { .rpt-card:hover .rpt-art-doc img { transition: none; } }

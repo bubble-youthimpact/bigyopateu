@@ -1,6 +1,6 @@
 /* 아파트 추천 보고서 — 10 example households, three apartments each, in Korean and English.
  * Files live in report-files/: data.js (150 reports + link areas on each page), art/<id>.svg (covers of the first 10;
- * the other 140 have a plain navy cover with art/skyline.webp),
+ * the other 140 show the top of their first page, thumbs/<id>.webp),
  * pages/<ko|en>/<id>-<1..6>.webp (page images) and pdf/<ko|en>/<id>.pdf.
  * data.js is loaded the first time this page opens.
  * Deep link: /reports?r=singil&lang=en&p=3
@@ -114,7 +114,8 @@
         var k = r.ko;
         html += '<article class="rpt-card' + (r.lease ? '' : ' is-sale') + '">' +
           (r.cat
-            ? '<div class="rpt-art rpt-art-plain" aria-hidden="true"><span>' + esc(r.cat) + '</span><b lang="en">' + esc(r.en[2]) + '</b></div>'
+            ? '<div class="rpt-art rpt-art-doc" data-cat="' + esc(r.cat) + '"><span class="rpt-art-cat">' + esc(r.cat) + '</span>' +
+                '<img src="' + DIR + 'thumbs/' + r.id + '.webp" alt="" width="420" height="369"' + (n > 2 ? ' loading="lazy"' : '') + '></div>'
             : '<div class="rpt-art"><img src="' + DIR + 'art/' + r.id + '.svg" alt="" width="760" height="330"' + (n > 2 ? ' loading="lazy"' : '') + '></div>') +
           '<div class="rpt-body">' +
             '<div class="rpt-where"><span class="rpt-flag">' + (r.lease ? '전세' : '매매') + '</span>' + esc(k[1]) + '</div>' +
